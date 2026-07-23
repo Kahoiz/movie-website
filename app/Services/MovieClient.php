@@ -48,7 +48,7 @@ class MovieClient
      * The genre list changes very rarely, so it is cached per media type. Movies and series have
      * separate lists with different ids, hence the media type is part of the endpoint and cache key.
      *
-     * @return Collection<int, Genre>  Genres keyed by their TMDB id.
+     * @return Collection<int, Genre> Genres keyed by their TMDB id.
      */
     public function genres(MediaType $mediaType = MediaType::Movie): Collection
     {

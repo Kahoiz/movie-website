@@ -31,7 +31,7 @@ class FeaturedGenres
      * Pick the featured genres out of a full TMDB genre list, in display order.
      *
      * @param  Collection<int, Genre>  $genres  All genres for the media type (keyed by id).
-     * @return Collection<int, Genre>  The featured genres that exist for this media type.
+     * @return Collection<int, Genre> The featured genres that exist for this media type.
      */
     public static function resolve(Collection $genres, MediaType $mediaType): Collection
     {

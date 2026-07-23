@@ -13,7 +13,7 @@ class TmdbImage
     /**
      * @param  string|null  $path  Relative TMDB image path, or null when the asset is missing.
      * @param  string  $size  TMDB size token (e.g. w200, w500, original).
-     * @return string|null  Absolute image URL, or null when no path is available.
+     * @return string|null Absolute image URL, or null when no path is available.
      */
     public static function url(?string $path, string $size = 'w500'): ?string
     {

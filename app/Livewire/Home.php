@@ -6,6 +6,7 @@ use App\Enums\MediaType;
 use App\Services\MovieClient;
 use App\Support\FeaturedGenres;
 use Illuminate\Support\Collection;
+use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
 
@@ -46,7 +47,7 @@ class Home extends Component
     }
 
     /** @return Collection<int, array{value: string, label: string}> */
-    #[\Livewire\Attributes\Computed]
+    #[Computed]
     public function mediaTypes(): Collection
     {
         return collect([
