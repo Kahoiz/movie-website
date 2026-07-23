@@ -12,7 +12,18 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Trust reverse proxies (e.g. the Tailscale serve sidecar) so X-Forwarded-Proto/Host are
+        // honoured — without this the app treats proxied HTTPS requests as HTTP and emits http://
+        // asset URLs on an https:// page, which the browser blocks as mixed content.
         //
+        // Scoped to private/loopback ranges (the Docker bridge the sidecar connects from) rather
+        // than '*', so a direct client can't spoof X-Forwarded-* (host-header injection, faked IP).
+        $middleware->trustProxies(at: [
+            '127.0.0.1',
+            '10.0.0.0/8',
+            '172.16.0.0/12',
+            '192.168.0.0/16',
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
