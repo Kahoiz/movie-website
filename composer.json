@@ -12,7 +12,9 @@
         "livewire/livewire": "^4.3"
     },
     "require-dev": {
+        "barryvdh/laravel-ide-helper": "^3.7",
         "fakerphp/faker": "^1.23",
+        "larastan/larastan": "^3.0",
         "laravel/pail": "^1.2.5",
         "laravel/pao": "^1.0.6",
         "laravel/pint": "^1.27",
@@ -48,6 +50,16 @@
         "test": [
             "@php artisan config:clear --ansi @no_additional_args",
             "@php artisan test"
+        ],
+        "phpstan": "php -d memory_limit=512M vendor/bin/phpstan analyse",
+        "pint": "./vendor/bin/pint",
+        "pint-check": "./vendor/bin/pint --test",
+        "ide-helper": [
+            "rm -f database/database.sqlite && touch database/database.sqlite",
+            "DB_CONNECTION=sqlite DB_DATABASE=database/database.sqlite php artisan migrate --force",
+            "DB_CONNECTION=sqlite DB_DATABASE=database/database.sqlite php artisan ide-helper:generate",
+            "DB_CONNECTION=sqlite DB_DATABASE=database/database.sqlite php artisan ide-helper:models --write",
+            "DB_CONNECTION=sqlite DB_DATABASE=database/database.sqlite php artisan ide-helper:meta"
         ],
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",

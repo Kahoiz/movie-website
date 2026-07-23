@@ -1,5 +1,9 @@
 *.log
 .DS_Store
+/build
+.phpstorm.meta.php
+_ide_helper_models.php
+/database/database.sqlite
 .env
 .env.backup
 .env.production

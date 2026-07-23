@@ -17,7 +17,7 @@ class MovieClientTest extends TestCase
             'services.tmdb.token' => '',
         ]);
 
-        $client = new MovieClient();
+        $client = new MovieClient;
 
         $this->assertEquals('https://api.themoviedb.org/3', $client->baseUrl);
         $this->assertEquals('test-api-key', $client->apiKey);
