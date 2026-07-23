@@ -6,6 +6,7 @@ use App\DTO\Genre;
 use App\Enums\MediaType;
 use App\Services\MovieClient;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -166,6 +167,31 @@ class MovieClientTest extends TestCase
         $client->genres(MediaType::Movie);
 
         Http::assertSentCount(1);
+    }
+
+    public function test_cached_genres_survive_a_serializing_cache_store(): void
+    {
+        // The default test cache store ('array') never serializes, which hides serialization bugs.
+        // The 'file' store serializes like the production database store, so a cache hit here goes
+        // through a real serialize/unserialize round-trip.
+        config(['cache.default' => 'file']);
+        Cache::store('file')->flush();
+
+        Http::fake([
+            'https://api.themoviedb.org/3/genre/movie/list*' => Http::response([
+                'genres' => [['id' => 28, 'name' => 'Action']],
+            ], 200),
+        ]);
+
+        $client = new MovieClient(baseUrl: 'https://api.themoviedb.org/3', apiKey: 'test-key');
+
+        $client->genres(MediaType::Movie);          // populates the cache
+        $fromCache = $client->genres(MediaType::Movie); // reads it back through unserialize
+
+        $this->assertInstanceOf(Genre::class, $fromCache->get(28));
+        $this->assertSame('Action', $fromCache->get(28)->name);
+
+        Cache::store('file')->flush();
     }
 
     public function test_it_discovers_a_genres_titles_with_count_and_paging(): void

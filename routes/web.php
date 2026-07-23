@@ -1,11 +1,10 @@
 <?php
 
+use App\Livewire\Home;
 use App\Services\MovieClient;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('welcome');
-});
+Route::get('/', Home::class);
 
 Route::get('/test', function (MovieClient $client) {
     return view('test', [

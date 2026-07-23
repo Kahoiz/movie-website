@@ -16,6 +16,22 @@ services:
         networks:
             - app-network
 
+    node:
+        image: node:22
+        container_name: movie-website-node
+        restart: unless-stopped
+        working_dir: /var/www
+        # Install dependencies (Linux binaries), then run the Vite dev server for HMR.
+        command: sh -c "npm install && npm run dev -- --host 0.0.0.0"
+        ports:
+            - "5173:5173"
+        volumes:
+            - .:/var/www
+            # Keep the container's Linux node_modules isolated from the host's (Windows) copy.
+            - /var/www/node_modules
+        networks:
+            - app-network
+
     db:
         image: mariadb:latest
         container_name: movie-website-db

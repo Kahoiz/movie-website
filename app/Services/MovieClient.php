@@ -52,13 +52,17 @@ class MovieClient
      */
     public function genres(MediaType $mediaType = MediaType::Movie): Collection
     {
-        return Cache::remember(
+        // Cache the raw TMDB payload (plain arrays), then hydrate. Caching hydrated DTOs/enums
+        // would serialize objects into the cache store and fail to unserialize cleanly.
+        $genres = Cache::remember(
             "tmdb.genres.{$mediaType->value}",
             self::GENRE_CACHE_TTL,
-            fn () => collect($this->get("genre/{$mediaType->value}/list")->json('genres', []))
-                ->map(fn (array $genre) => Genre::fromArray($genre, $mediaType))
-                ->keyBy(fn (Genre $genre) => $genre->id),
+            fn () => $this->get("genre/{$mediaType->value}/list")->json('genres', []),
         );
+
+        return collect($genres)
+            ->map(fn (array $genre) => Genre::fromArray($genre, $mediaType))
+            ->keyBy(fn (Genre $genre) => $genre->id);
     }
 
     /**
@@ -72,16 +76,16 @@ class MovieClient
      */
     public function discoverByGenre(int $genreId, MediaType $mediaType = MediaType::Movie, int $page = 1): MediaPage
     {
-        return Cache::remember(
+        // Cache the raw TMDB response (plain arrays), then hydrate — see genres() for why.
+        $response = Cache::remember(
             "tmdb.discover.{$mediaType->value}.{$genreId}.{$page}",
             self::DISCOVER_CACHE_TTL,
-            fn () => MediaPage::fromArray(
-                $this->get("discover/{$mediaType->value}", [
-                    'with_genres' => $genreId,
-                    'page' => $page,
-                ])->json() ?? [],
-                $mediaType,
-            ),
+            fn () => $this->get("discover/{$mediaType->value}", [
+                'with_genres' => $genreId,
+                'page' => $page,
+            ])->json() ?? [],
         );
+
+        return MediaPage::fromArray($response, $mediaType);
     }
 }
