@@ -14,8 +14,8 @@
     <header class="sticky top-0 z-40 border-b border-white/10 bg-night/80 backdrop-blur-md">
         <div class="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
             <a href="{{ url('/') }}" class="group flex items-center gap-2" wire:navigate>
-                <span class="text-2xl transition-transform duration-300 group-hover:-rotate-12">🥔</span>
-                <span class="text-gradient font-display text-2xl font-bold tracking-tight">CouchPotato</span>
+                <span class="text-xl transition-transform duration-300 group-hover:-rotate-12 sm:text-2xl">🥔</span>
+                <span class="text-gradient font-display text-xl font-bold tracking-tight sm:text-2xl">CouchPotato</span>
             </a>
 
             <nav class="flex items-center gap-1 text-sm font-medium sm:gap-2">
