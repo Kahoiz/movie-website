@@ -39,6 +39,8 @@ return [
         'url' => env('TMDB_BASE_URL', 'https://api.themoviedb.org/3'),
         'api_key' => env('TMDB_API_KEY', ''),
         'token' => env('TMDB_READ_ACCESS_TOKEN', ''),
+        // Base URL for TMDB image assets; the poster/backdrop size segment is appended per request.
+        'image_url' => env('TMDB_IMAGE_URL', 'https://image.tmdb.org/t/p'),
     ],
 
 ];

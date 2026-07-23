@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="scroll-smooth">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Browse movies and series by genre, and build your wishlist — powered by TMDB.">
+
+    <title>{{ $title ?? 'CouchPotato — Movies & Series' }}</title>
+
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
+</head>
+<body class="min-h-screen font-sans text-slate-100 antialiased">
+    {{-- Sticky, translucent top bar --}}
+    <header class="sticky top-0 z-40 border-b border-white/10 bg-night/80 backdrop-blur-md">
+        <div class="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
+            <a href="{{ url('/') }}" class="group flex items-center gap-2" wire:navigate>
+                <span class="text-2xl transition-transform duration-300 group-hover:-rotate-12">🥔</span>
+                <span class="text-gradient font-display text-2xl font-bold tracking-tight">CouchPotato</span>
+            </a>
+
+            <nav class="flex items-center gap-1 text-sm font-medium sm:gap-2">
+                <a href="{{ url('/') }}" wire:navigate
+                   class="rounded-full px-3 py-2 text-slate-300 transition hover:bg-white/10 hover:text-white">
+                    Home
+                </a>
+                <a href="{{ url('/wishlist') }}" wire:navigate
+                   class="rounded-full px-3 py-2 text-slate-300 transition hover:bg-white/10 hover:text-white">
+                    <span class="sm:hidden">❤</span>
+                    <span class="hidden sm:inline">Wishlist</span>
+                </a>
+                <a href="{{ url('/login') }}" wire:navigate
+                   class="rounded-full bg-linear-to-r from-brand to-brand-2 px-4 py-2 font-semibold text-night shadow-lg shadow-brand/20 transition hover:brightness-110">
+                    Sign in
+                </a>
+            </nav>
+        </div>
+    </header>
+
+    {{-- Page content --}}
+    <main class="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+        {{ $slot }}
+    </main>
+
+    {{-- Footer with the attribution TMDB's terms require --}}
+    <footer class="mt-16 border-t border-white/10">
+        <div class="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-8 text-sm text-slate-400 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+            <p class="flex items-center gap-2">
+                <span>🥔</span>
+                <span class="font-display font-semibold text-slate-200">CouchPotato</span>
+                <span class="text-slate-500">· your next binge, sorted.</span>
+            </p>
+            <p class="text-slate-500">
+                Data provided by
+                <a href="https://www.themoviedb.org" target="_blank" rel="noopener"
+                   class="text-slate-300 underline decoration-dotted underline-offset-2 hover:text-white">TMDB</a>.
+                This product uses the TMDB API but is not endorsed or certified by TMDB.
+            </p>
+        </div>
+    </footer>
+</body>
+</html>

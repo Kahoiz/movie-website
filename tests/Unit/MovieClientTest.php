@@ -2,8 +2,11 @@
 
 namespace Tests\Unit;
 
+use App\DTO\Genre;
+use App\Enums\MediaType;
 use App\Services\MovieClient;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -106,5 +109,162 @@ class MovieClientTest extends TestCase
         Http::assertSent(function (Request $request) {
             return str_starts_with($request->url(), 'https://api.themoviedb.org/3/authentication');
         });
+    }
+
+    public function test_it_fetches_and_maps_movie_genres_keyed_by_id(): void
+    {
+        Http::fake([
+            'https://api.themoviedb.org/3/genre/movie/list*' => Http::response([
+                'genres' => [
+                    ['id' => 28, 'name' => 'Action'],
+                    ['id' => 35, 'name' => 'Comedy'],
+                ],
+            ], 200),
+        ]);
+
+        $client = new MovieClient(baseUrl: 'https://api.themoviedb.org/3', apiKey: 'test-key');
+
+        $genres = $client->genres(MediaType::Movie);
+
+        $this->assertCount(2, $genres);
+        $this->assertInstanceOf(Genre::class, $genres->get(28));
+        $this->assertSame('Action', $genres->get(28)->name);
+        $this->assertSame(MediaType::Movie, $genres->get(28)->mediaType);
+        $this->assertSame('Comedy', $genres->get(35)->name);
+    }
+
+    public function test_it_requests_the_tv_genre_endpoint_for_series(): void
+    {
+        Http::fake([
+            'https://api.themoviedb.org/3/genre/tv/list*' => Http::response([
+                'genres' => [
+                    ['id' => 10759, 'name' => 'Action & Adventure'],
+                ],
+            ], 200),
+        ]);
+
+        $client = new MovieClient(baseUrl: 'https://api.themoviedb.org/3', apiKey: 'test-key');
+
+        $genres = $client->genres(MediaType::Tv);
+
+        $this->assertSame('Action & Adventure', $genres->get(10759)->name);
+        $this->assertSame(MediaType::Tv, $genres->get(10759)->mediaType);
+
+        Http::assertSent(fn (Request $request) => str_contains($request->url(), '/genre/tv/list'));
+    }
+
+    public function test_it_caches_the_genre_list_and_hits_the_api_only_once(): void
+    {
+        Http::fake([
+            'https://api.themoviedb.org/3/genre/movie/list*' => Http::response([
+                'genres' => [['id' => 28, 'name' => 'Action']],
+            ], 200),
+        ]);
+
+        $client = new MovieClient(baseUrl: 'https://api.themoviedb.org/3', apiKey: 'test-key');
+
+        $client->genres(MediaType::Movie);
+        $client->genres(MediaType::Movie);
+
+        Http::assertSentCount(1);
+    }
+
+    public function test_cached_genres_survive_a_serializing_cache_store(): void
+    {
+        // The default test cache store ('array') never serializes, which hides serialization bugs.
+        // The 'file' store serializes like the production database store, so a cache hit here goes
+        // through a real serialize/unserialize round-trip.
+        config(['cache.default' => 'file']);
+        Cache::store('file')->flush();
+
+        Http::fake([
+            'https://api.themoviedb.org/3/genre/movie/list*' => Http::response([
+                'genres' => [['id' => 28, 'name' => 'Action']],
+            ], 200),
+        ]);
+
+        $client = new MovieClient(baseUrl: 'https://api.themoviedb.org/3', apiKey: 'test-key');
+
+        $client->genres(MediaType::Movie);          // populates the cache
+        $fromCache = $client->genres(MediaType::Movie); // reads it back through unserialize
+
+        $this->assertInstanceOf(Genre::class, $fromCache->get(28));
+        $this->assertSame('Action', $fromCache->get(28)->name);
+
+        Cache::store('file')->flush();
+    }
+
+    public function test_it_discovers_a_genres_titles_with_count_and_paging(): void
+    {
+        Http::fake([
+            'https://api.themoviedb.org/3/discover/movie*' => Http::response([
+                'page' => 1,
+                'total_pages' => 60,
+                'total_results' => 1187,
+                'results' => [
+                    ['id' => 550, 'title' => 'Fight Club', 'poster_path' => '/a.jpg'],
+                    ['id' => 807, 'title' => 'Se7en', 'poster_path' => '/b.jpg'],
+                ],
+            ], 200),
+        ]);
+
+        $client = new MovieClient(baseUrl: 'https://api.themoviedb.org/3', apiKey: 'test-key');
+
+        $page = $client->discoverByGenre(28, MediaType::Movie);
+
+        $this->assertSame(1187, $page->totalResults);
+        $this->assertCount(2, $page->items);
+        $this->assertSame('Fight Club', $page->items->first()->title);
+
+        // The genre id is passed through as with_genres and the movie discover endpoint is used.
+        Http::assertSent(function (Request $request) {
+            return str_contains($request->url(), '/discover/movie')
+                && $request['with_genres'] == 28
+                && $request['page'] == 1;
+        });
+    }
+
+    public function test_it_discovers_series_from_the_tv_endpoint_with_a_page(): void
+    {
+        Http::fake([
+            'https://api.themoviedb.org/3/discover/tv*' => Http::response([
+                'page' => 3,
+                'total_pages' => 10,
+                'total_results' => 200,
+                'results' => [
+                    ['id' => 1399, 'name' => 'Game of Thrones', 'poster_path' => '/got.jpg'],
+                ],
+            ], 200),
+        ]);
+
+        $client = new MovieClient(baseUrl: 'https://api.themoviedb.org/3', apiKey: 'test-key');
+
+        $page = $client->discoverByGenre(10759, MediaType::Tv, 3);
+
+        $this->assertSame(3, $page->page);
+        $this->assertSame(MediaType::Tv, $page->items->first()->mediaType);
+        $this->assertSame('Game of Thrones', $page->items->first()->title);
+
+        Http::assertSent(function (Request $request) {
+            return str_contains($request->url(), '/discover/tv')
+                && $request['page'] == 3;
+        });
+    }
+
+    public function test_it_caches_discover_results_per_genre_and_page(): void
+    {
+        Http::fake([
+            'https://api.themoviedb.org/3/discover/movie*' => Http::response([
+                'page' => 1, 'total_pages' => 1, 'total_results' => 1,
+                'results' => [['id' => 1, 'title' => 'Once', 'poster_path' => '/x.jpg']],
+            ], 200),
+        ]);
+
+        $client = new MovieClient(baseUrl: 'https://api.themoviedb.org/3', apiKey: 'test-key');
+
+        $client->discoverByGenre(28, MediaType::Movie, 1);
+        $client->discoverByGenre(28, MediaType::Movie, 1);
+
+        Http::assertSentCount(1);
     }
 }

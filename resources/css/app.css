@@ -6,4 +6,52 @@
 @theme {
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
+    /* Rounded, playful display face used for the brand and section headings. */
+    --font-display: 'Fredoka', 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
+
+    /* Deep cinematic backdrop so posters and the colourful accents pop. */
+    --color-night: #0b1020;
+    --color-night-2: #141a2e;
+    --color-night-3: #1e2740;
+
+    /* Playful, colourful accent palette (couch-potato warmth → vibrant pops). */
+    --color-brand: #ffb703;
+    --color-brand-2: #fb5607;
+    --color-pop: #ff006e;
+    --color-grape: #8338ec;
+    --color-sky: #3a86ff;
+}
+
+@layer base {
+    body {
+        /* Subtle colourful glows on the dark base, fixed so content scrolls over them. */
+        background-color: var(--color-night);
+        background-image:
+            radial-gradient(60rem 60rem at 110% -10%, color-mix(in oklab, var(--color-grape) 22%, transparent), transparent),
+            radial-gradient(50rem 50rem at -10% 0%, color-mix(in oklab, var(--color-sky) 18%, transparent), transparent);
+        background-attachment: fixed;
+    }
+}
+
+@utility text-gradient {
+    /* Brand gradient text used for the logo and hero headings. */
+    background-image: linear-gradient(100deg, var(--color-brand), var(--color-pop) 55%, var(--color-grape));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+
+@utility no-scrollbar {
+    /* Hide the native scrollbar; carousels are scrolled via arrow buttons / touch instead. */
+    scrollbar-width: none;
+}
+
+/* Pseudo-elements can't live inside @utility, so the WebKit scrollbar is hidden here. */
+.no-scrollbar::-webkit-scrollbar {
+    display: none;
+}
+
+/* Alpine: keep elements hidden until Alpine has initialised them (prevents a flash). */
+[x-cloak] {
+    display: none !important;
 }
