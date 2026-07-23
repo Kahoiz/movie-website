@@ -19,19 +19,14 @@ export default defineConfig({
         }),
         tailwindcss(),
     ],
-    server: {
-        // Bind all interfaces so the dev server is reachable from outside the container,
-        // but tell the browser's HMR client to connect back via localhost.
-        host: '0.0.0.0',
-        port: 5173,
-        strictPort: true,
-        hmr: {
-            host: 'localhost',
-        },
+    build: {
+        // `build --watch` recompiles assets on change. Polling is required for file changes to be
+        // detected across the Docker bind mount (native inotify events don't cross it on WSL).
         watch: {
-            // Polling is required for file changes to be detected across a Docker bind mount.
-            usePolling: true,
-            ignored: ['**/storage/framework/views/**'],
+            chokidar: {
+                usePolling: true,
+                interval: 300,
+            },
         },
     },
 });

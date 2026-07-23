@@ -21,10 +21,10 @@ services:
         container_name: movie-website-node
         restart: unless-stopped
         working_dir: /var/www
-        # Install dependencies (Linux binaries), then run the Vite dev server for HMR.
-        command: sh -c "npm install && npm run dev -- --host 0.0.0.0"
-        ports:
-            - "5173:5173"
+        # Install dependencies (Linux binaries), then continuously compile assets on change.
+        # Using `build --watch` (not the dev server) keeps built assets on disk so the app is
+        # styled everywhere — including over Tailscale on mobile — with no hot-file dependency.
+        command: sh -c "npm install && npm run build -- --watch"
         volumes:
             - .:/var/www
             # Keep the container's Linux node_modules isolated from the host's (Windows) copy.
@@ -59,10 +59,34 @@ services:
         networks:
             - app-network
 
+    # Exposes the site on your Tailscale network so it's reachable from other devices (e.g. your
+    # phone) at https://couchpotato.<your-tailnet>.ts.net. Needs TS_AUTHKEY in .env and HTTPS
+    # enabled in the Tailscale admin. Without a valid key it idles harmlessly in a "needs login"
+    # state and the rest of the stack is unaffected.
+    tailscale:
+        image: tailscale/tailscale:latest
+        container_name: movie-website-tailscale
+        hostname: couchpotato
+        environment:
+            - TS_AUTHKEY=${TS_AUTHKEY:-}
+            - TS_STATE_DIR=/var/lib/tailscale
+            - TS_USERSPACE=true
+            - TS_SERVE_CONFIG=/config/serve.json
+        volumes:
+            - tailscale-state:/var/lib/tailscale
+            - ./docker/tailscale:/config:ro
+        depends_on:
+            - app
+        restart: unless-stopped
+        networks:
+            - app-network
+
 networks:
     app-network:
         driver: bridge
 
 volumes:
     dbdata:
+        driver: local
+    tailscale-state:
         driver: local
