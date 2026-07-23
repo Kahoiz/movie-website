@@ -8,16 +8,14 @@
                  class="h-full w-full object-cover transition duration-500 group-hover:scale-105">
         @else
             {{-- Fallback for titles TMDB has no poster for --}}
-            <div class="flex h-full w-full flex-col items-center justify-center gap-2 bg-linear-to-br from-night-2 to-night-3 p-3 text-center">
+            <div class="flex h-full w-full items-center justify-center bg-linear-to-br from-night-2 to-night-3">
                 <span class="text-3xl opacity-50">🍿</span>
-                <span class="line-clamp-3 text-xs font-medium text-slate-400">{{ $item->title }}</span>
             </div>
         @endif
-
-        {{-- Darken + reveal the title on hover --}}
-        <div class="pointer-events-none absolute inset-0 bg-linear-to-t from-black/85 via-black/10 to-transparent opacity-0 transition duration-300 group-hover:opacity-100"></div>
-        <div class="absolute inset-x-0 bottom-0 translate-y-2 p-3 opacity-0 transition duration-300 group-hover:translate-y-0 group-hover:opacity-100">
-            <p class="line-clamp-2 text-sm font-semibold text-white">{{ $item->title }}</p>
-        </div>
     </div>
+
+    {{-- Title is always visible (including on touch devices, which have no hover) --}}
+    <p class="mt-2 line-clamp-2 text-sm font-medium text-slate-300 transition group-hover:text-white">
+        {{ $item->title }}
+    </p>
 </a>
