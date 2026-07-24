@@ -23,15 +23,33 @@
                    class="rounded-full px-3 py-2 text-slate-300 transition hover:bg-white/10 hover:text-white">
                     Home
                 </a>
-                <a href="{{ url('/wishlist') }}" wire:navigate
-                   class="rounded-full px-3 py-2 text-slate-300 transition hover:bg-white/10 hover:text-white">
-                    <span class="sm:hidden">❤</span>
-                    <span class="hidden sm:inline">Wishlist</span>
-                </a>
-                <a href="{{ url('/login') }}" wire:navigate
-                   class="rounded-full bg-linear-to-r from-brand to-brand-2 px-4 py-2 font-semibold text-night shadow-lg shadow-brand/20 transition hover:brightness-110">
-                    Sign in
-                </a>
+
+                @auth
+                    <a href="{{ url('/wishlist') }}" wire:navigate
+                       class="rounded-full px-3 py-2 text-slate-300 transition hover:bg-white/10 hover:text-white">
+                        <span class="sm:hidden">❤</span>
+                        <span class="hidden sm:inline">Wishlist</span>
+                    </a>
+                    <span class="hidden px-2 text-slate-400 sm:inline">
+                        Hi, <span class="font-semibold text-slate-200">{{ \Illuminate\Support\Str::before(auth()->user()->name, ' ') }}</span>
+                    </span>
+                    <form method="POST" action="{{ route('logout') }}">
+                        @csrf
+                        <button type="submit"
+                                class="rounded-full px-3 py-2 text-slate-300 transition hover:bg-white/10 hover:text-white">
+                            Log out
+                        </button>
+                    </form>
+                @else
+                    <a href="{{ route('login') }}" wire:navigate
+                       class="rounded-full px-3 py-2 text-slate-300 transition hover:bg-white/10 hover:text-white">
+                        Sign in
+                    </a>
+                    <a href="{{ route('register') }}" wire:navigate
+                       class="rounded-full bg-linear-to-r from-brand to-brand-2 px-4 py-2 font-semibold text-night shadow-lg shadow-brand/20 transition hover:brightness-110">
+                        Sign up
+                    </a>
+                @endauth
             </nav>
         </div>
     </header>

@@ -1,9 +1,12 @@
 <?php
 
+use App\Livewire\Auth\Login;
+use App\Livewire\Auth\Register;
 use App\Livewire\GenreShow;
 use App\Livewire\Home;
 use App\Livewire\MediaShow;
-use App\Services\MovieClient;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', Home::class);
@@ -18,22 +21,16 @@ Route::get('/genre/{type}/{id}', GenreShow::class)
 Route::get('/movie/{id}', MediaShow::class)->whereNumber('id')->defaults('type', 'movie');
 Route::get('/series/{id}', MediaShow::class)->whereNumber('id')->defaults('type', 'tv');
 
-Route::get('/test', function (MovieClient $client) {
-    return view('test', [
-        'clientConfig' => [
-            'baseUrl' => $client->baseUrl,
-            'hasApiKey' => $client->apiKey !== '',
-            'hasToken' => $client->token !== '',
-        ],
-    ]);
+// Auth: registration + login are for guests only; logout requires an authenticated session.
+Route::middleware('guest')->group(function () {
+    Route::get('/register', Register::class)->name('register');
+    Route::get('/login', Login::class)->name('login');
 });
 
-Route::post('/test', function (MovieClient $client) {
-    $response = $client->testAuthentication();
+Route::post('/logout', function (Request $request) {
+    Auth::guard('web')->logout();
+    $request->session()->invalidate();
+    $request->session()->regenerateToken();
 
-    return redirect('/test')->with('result', [
-        'successful' => $response->successful(),
-        'status' => $response->status(),
-        'json' => $response->json() ?? ['raw_body' => $response->body()],
-    ]);
-});
+    return redirect('/');
+})->middleware('auth')->name('logout');
