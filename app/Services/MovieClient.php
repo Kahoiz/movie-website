@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\DTO\Genre;
+use App\DTO\MediaDetail;
 use App\DTO\MediaPage;
 use App\Enums\MediaType;
 use App\Traits\MakesRequests;
@@ -17,6 +18,8 @@ class MovieClient
     private const GENRE_CACHE_TTL = 60 * 60 * 24;
 
     private const DISCOVER_CACHE_TTL = 60 * 60 * 6;
+
+    private const DETAIL_CACHE_TTL = 60 * 60 * 6;
 
     public readonly string $baseUrl;
 
@@ -87,5 +90,38 @@ class MovieClient
         );
 
         return MediaPage::fromArray($response, $mediaType);
+    }
+
+    /**
+     * The full detail of a single title, or null when TMDB has no such id for this media type.
+     *
+     * Fetches the title with its credits and videos in one request (append_to_response) so the
+     * detail page has cast, directors/creators, and a trailer without extra round-trips. Cached per
+     * media type + id. Unsuccessful responses (e.g. a 404 for an unknown id) are not cached and
+     * return null, letting the caller handle a missing title (the detail page redirects home).
+     *
+     * @param  int  $id  TMDB title id.
+     */
+    public function detail(int $id, MediaType $mediaType = MediaType::Movie): ?MediaDetail
+    {
+        $cacheKey = "tmdb.detail.{$mediaType->value}.{$id}";
+
+        // Cache the raw TMDB payload (plain arrays), then hydrate — see genres() for why.
+        $data = Cache::get($cacheKey);
+
+        if ($data === null) {
+            $response = $this->get("{$mediaType->value}/{$id}", [
+                'append_to_response' => 'credits,videos',
+            ]);
+
+            if (! $response->successful()) {
+                return null;
+            }
+
+            $data = $response->json();
+            Cache::put($cacheKey, $data, self::DETAIL_CACHE_TTL);
+        }
+
+        return MediaDetail::fromArray($data, $mediaType);
     }
 }

@@ -267,4 +267,87 @@ class MovieClientTest extends TestCase
 
         Http::assertSentCount(1);
     }
+
+    public function test_it_fetches_a_movie_detail_with_credits_and_videos_appended(): void
+    {
+        Http::fake([
+            'https://api.themoviedb.org/3/movie/550*' => Http::response([
+                'id' => 550,
+                'title' => 'Fight Club',
+                'release_date' => '1999-10-15',
+                'genres' => [['id' => 18, 'name' => 'Drama']],
+                'credits' => ['cast' => [], 'crew' => []],
+                'videos' => ['results' => []],
+            ], 200),
+        ]);
+
+        $client = new MovieClient(baseUrl: 'https://api.themoviedb.org/3', apiKey: 'test-key');
+
+        $detail = $client->detail(550, MediaType::Movie);
+
+        $this->assertNotNull($detail);
+        $this->assertSame('Fight Club', $detail->title);
+        $this->assertSame(1999, $detail->year);
+
+        Http::assertSent(function (Request $request) {
+            return str_contains($request->url(), '/movie/550')
+                && $request['append_to_response'] === 'credits,videos';
+        });
+    }
+
+    public function test_it_fetches_a_series_detail_from_the_tv_endpoint(): void
+    {
+        Http::fake([
+            'https://api.themoviedb.org/3/tv/1399*' => Http::response([
+                'id' => 1399,
+                'name' => 'Game of Thrones',
+                'first_air_date' => '2011-04-17',
+                'credits' => ['cast' => [], 'crew' => []],
+                'videos' => ['results' => []],
+            ], 200),
+        ]);
+
+        $client = new MovieClient(baseUrl: 'https://api.themoviedb.org/3', apiKey: 'test-key');
+
+        $detail = $client->detail(1399, MediaType::Tv);
+
+        $this->assertSame('Game of Thrones', $detail->title);
+        $this->assertSame(MediaType::Tv, $detail->mediaType);
+
+        Http::assertSent(fn (Request $request) => str_contains($request->url(), '/tv/1399'));
+    }
+
+    public function test_it_returns_null_and_does_not_cache_an_unknown_id(): void
+    {
+        Http::fake([
+            'https://api.themoviedb.org/3/movie/999999*' => Http::response(['status_code' => 34], 404),
+        ]);
+
+        $client = new MovieClient(baseUrl: 'https://api.themoviedb.org/3', apiKey: 'test-key');
+
+        $this->assertNull($client->detail(999999, MediaType::Movie));
+
+        // A failed lookup is not cached, so a second call hits TMDB again.
+        $client->detail(999999, MediaType::Movie);
+        Http::assertSentCount(2);
+    }
+
+    public function test_it_caches_a_successful_detail_lookup(): void
+    {
+        Http::fake([
+            'https://api.themoviedb.org/3/movie/550*' => Http::response([
+                'id' => 550,
+                'title' => 'Fight Club',
+                'credits' => ['cast' => [], 'crew' => []],
+                'videos' => ['results' => []],
+            ], 200),
+        ]);
+
+        $client = new MovieClient(baseUrl: 'https://api.themoviedb.org/3', apiKey: 'test-key');
+
+        $client->detail(550, MediaType::Movie);
+        $client->detail(550, MediaType::Movie);
+
+        Http::assertSentCount(1);
+    }
 }
