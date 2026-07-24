@@ -3,7 +3,7 @@
 namespace App\DTO;
 
 use App\Enums\MediaType;
-use App\Support\TmdbImage;
+use App\Support\ImageHelper;
 
 /**
  * A lightweight "card" representation of a movie or series, as shown in genre rows and lists.
@@ -42,7 +42,7 @@ final class MediaSummary
      */
     public function posterUrl(string $size = 'w500'): ?string
     {
-        return TmdbImage::url($this->posterPath, $size);
+        return ImageHelper::url($this->posterPath, $size);
     }
 
     /**

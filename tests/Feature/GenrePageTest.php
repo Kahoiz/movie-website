@@ -44,12 +44,13 @@ class GenrePageTest extends TestCase
         $this->get('/genre/podcast/28')->assertNotFound();
     }
 
-    public function test_it_404s_for_an_unknown_genre_id(): void
+    public function test_it_redirects_to_the_frontpage_for_an_unknown_genre_id(): void
     {
         $this->fakeTmdb();
 
-        // 999 is not in the faked genre list.
-        $this->get('/genre/movie/999')->assertNotFound();
+        // 999 is not in the faked genre list, for either media type.
+        $this->get('/genre/movie/999')->assertRedirect(url('/'));
+        $this->get('/genre/tv/999')->assertRedirect(url('/'));
     }
 
     public function test_pagination_controls_move_between_pages(): void

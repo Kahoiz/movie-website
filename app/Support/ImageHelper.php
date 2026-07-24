@@ -8,7 +8,7 @@ namespace App\Support;
  * TMDB returns only a relative path (e.g. "/abc.jpg"); the full URL is the configured
  * image base plus a size segment: {base}/{size}/{path} → https://image.tmdb.org/t/p/w500/abc.jpg
  */
-class TmdbImage
+class ImageHelper
 {
     /**
      * @param  string|null  $path  Relative TMDB image path, or null when the asset is missing.

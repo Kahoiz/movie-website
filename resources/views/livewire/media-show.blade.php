@@ -1,0 +1,150 @@
+<div x-data="{ trailerOpen: false }">
+    {{-- Page-wide backdrop: fixed behind all content and faded into the dark base, so the title's
+         imagery fills the background instead of being boxed into the hero card. --}}
+    @if ($detail->backdropUrl())
+        <div aria-hidden="true" class="pointer-events-none fixed inset-x-0 top-0 -z-10 h-[80vh]">
+            <img src="{{ $detail->backdropUrl() }}" alt=""
+                 class="h-full w-full object-cover object-top">
+            <div class="absolute inset-0 bg-linear-to-b from-night/50 via-night/80 to-night"></div>
+        </div>
+    @endif
+
+    {{-- Breadcrumb --}}
+    <a href="{{ url('/') }}" wire:navigate
+       class="inline-flex items-center gap-1 text-sm font-medium text-slate-400 transition hover:text-white">
+        <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" /></svg>
+        Home
+    </a>
+
+    {{-- Hero: poster, title and key facts, sitting directly over the page-wide backdrop --}}
+    <section class="relative mt-6">
+        <div class="relative flex flex-col gap-6 sm:flex-row sm:gap-8">
+            {{-- Poster --}}
+            <div class="w-40 shrink-0 self-center sm:w-56 sm:self-start lg:w-64">
+                <div class="aspect-[2/3] overflow-hidden rounded-2xl bg-night-3 shadow-2xl shadow-black/60 ring-1 ring-white/10">
+                    @if ($detail->posterUrl())
+                        <img src="{{ $detail->posterUrl('w500') }}" alt="{{ $detail->title }} poster"
+                             class="h-full w-full object-cover">
+                    @else
+                        <div class="flex h-full w-full items-center justify-center bg-linear-to-br from-night-2 to-night-3">
+                            <span class="text-5xl opacity-50">🍿</span>
+                        </div>
+                    @endif
+                </div>
+            </div>
+
+            {{-- Title + metadata --}}
+            <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-3">
+                    <p class="font-display text-sm font-semibold uppercase tracking-[0.2em] text-brand">
+                        {{ $detail->mediaType === \App\Enums\MediaType::Tv ? 'Series' : 'Movie' }}
+                    </p>
+                    @if ($detail->hasScore())
+                        <span class="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-0.5 text-sm font-semibold text-slate-100"
+                              title="TMDB user score">
+                            <span class="text-brand">★</span>
+                            {{ $detail->scoreLabel() }}
+                            <span class="text-xs font-normal text-slate-400">/ 10</span>
+                        </span>
+                    @endif
+                </div>
+
+                <h1 class="mt-2 font-display text-3xl font-bold leading-tight sm:text-4xl lg:text-5xl">
+                    {{ $detail->title }}
+                    @if ($detail->year)
+                        <span class="font-sans text-2xl font-medium text-slate-400 sm:text-3xl">({{ $detail->year }})</span>
+                    @endif
+                </h1>
+
+                {{-- Genre chips --}}
+                @if ($detail->genres->isNotEmpty())
+                    <div class="mt-4 flex flex-wrap gap-2">
+                        @foreach ($detail->genres as $genre)
+                            <span class="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-semibold text-slate-200">
+                                {{ $genre }}
+                            </span>
+                        @endforeach
+                    </div>
+                @endif
+
+                {{-- Overview --}}
+                @if ($detail->overview !== '')
+                    <p class="mt-5 max-w-2xl text-slate-300">{{ $detail->overview }}</p>
+                @else
+                    <p class="mt-5 text-slate-400 italic">No description available.</p>
+                @endif
+
+                {{-- Directors / creators --}}
+                @if ($detail->directors->isNotEmpty())
+                    <p class="mt-5 text-sm text-slate-400">
+                        <span class="font-semibold text-slate-200">{{ $detail->directorsLabel() }}:</span>
+                        {{ $detail->directors->join(', ') }}
+                    </p>
+                @endif
+
+                {{-- Actions: trailer + wishlist --}}
+                <div class="mt-7 flex flex-wrap items-center gap-3">
+                    @if ($detail->trailerEmbedUrl())
+                        <button type="button" x-on:click="trailerOpen = true"
+                                class="inline-flex items-center gap-2 rounded-full bg-linear-to-r from-brand to-brand-2 px-5 py-2.5 text-sm font-semibold text-night shadow-lg shadow-brand/20 transition hover:brightness-110">
+                            <svg class="h-4 w-4" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
+                            Watch trailer
+                        </button>
+                    @endif
+
+                    {{-- Wishlist button — wired to auth + storage in a later step --}}
+                    <button type="button"
+                            class="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-5 py-2.5 text-sm font-semibold text-slate-200 transition hover:border-pop/50 hover:text-white">
+                        <span>🤍</span>
+                        Add to wishlist
+                    </button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    {{-- Crew (director, writers, producers…) shown above the cast --}}
+    @if ($detail->crew->isNotEmpty())
+        <x-member-carousel title="Crew" :members="$detail->crew" placeholder="🎬" key-prefix="crew" />
+    @endif
+
+    {{-- Cast --}}
+    @if ($detail->cast->isNotEmpty())
+        <x-member-carousel title="Cast" :members="$detail->cast" placeholder="🎭" key-prefix="cast" />
+    @endif
+
+    {{-- Trailer modal: opened by the hero "Watch trailer" button. The iframe is only mounted while
+         open (x-if), so closing the modal stops playback instead of leaving audio running. --}}
+    @if ($detail->trailerEmbedUrl())
+        <div x-show="trailerOpen" x-cloak
+             x-on:keydown.escape.window="trailerOpen = false"
+             class="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6">
+            {{-- Dimmed backdrop; clicking it closes the modal. No backdrop-blur here: the filter
+                 forces the trailer iframe onto its own GPU layer, which freezes the player's
+                 auto-hiding controls in the visible state. --}}
+            <div x-show="trailerOpen" x-transition.opacity x-on:click="trailerOpen = false"
+                 class="absolute inset-0 bg-black/85"></div>
+
+            {{-- Dialog --}}
+            <div x-show="trailerOpen"
+                 x-transition:enter="transition duration-200 ease-out"
+                 x-transition:enter-start="scale-95 opacity-0"
+                 x-transition:enter-end="scale-100 opacity-100"
+                 class="relative w-full max-w-4xl">
+                <button type="button" x-on:click="trailerOpen = false" aria-label="Close trailer"
+                        class="absolute -top-3 -right-3 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-night text-white shadow-lg transition hover:bg-brand hover:text-night">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
+                </button>
+
+                <div class="aspect-video overflow-hidden rounded-2xl bg-black shadow-2xl shadow-black/60 ring-1 ring-white/10">
+                    <template x-if="trailerOpen">
+                        <iframe src="{{ $detail->trailerEmbedUrl() }}?autoplay=1" title="{{ $detail->title }} trailer"
+                                class="h-full w-full"
+                                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                                allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+                    </template>
+                </div>
+            </div>
+        </div>
+    @endif
+</div>
