@@ -63,6 +63,25 @@ class PwaTest extends TestCase
         $this->assertFileExists(public_path('icons/apple-touch-icon.png'));
     }
 
+    public function test_the_favicon_is_a_real_file_not_the_empty_placeholder(): void
+    {
+        $ico = public_path('favicon.ico');
+
+        $this->assertFileExists($ico);
+
+        // The Laravel skeleton ships a zero-byte favicon.ico, which browsers render as a blank tab.
+        $this->assertGreaterThan(0, filesize($ico), 'favicon.ico is empty.');
+
+        // ICO magic: reserved 0x0000, type 0x0001 (icon).
+        $this->assertSame("\x00\x00\x01\x00", file_get_contents($ico, length: 4));
+
+        foreach ([16, 32] as $size) {
+            $png = public_path("icons/favicon-{$size}.png");
+            $this->assertFileExists($png);
+            $this->assertSame([$size, $size], array_slice((array) getimagesize($png), 0, 2));
+        }
+    }
+
     public function test_the_service_worker_precaches_the_offline_page(): void
     {
         $path = public_path('sw.js');

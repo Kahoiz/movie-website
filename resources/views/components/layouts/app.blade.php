@@ -7,6 +7,12 @@
 
     <title>{{ $title ?? 'CouchPotato — Movies & Series' }}</title>
 
+    {{-- Browser tab. The .ico is declared as well as the PNGs because browsers and crawlers request
+         /favicon.ico regardless of what the markup says. --}}
+    <link rel="icon" href="{{ url('/favicon.ico') }}" sizes="32x32">
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ url('/icons/favicon-32.png') }}">
+    <link rel="icon" type="image/png" sizes="16x16" href="{{ url('/icons/favicon-16.png') }}">
+
     {{-- Installable to a phone's home screen. theme-color matches the sticky header so the status
          bar blends into it rather than showing a seam. --}}
     <link rel="manifest" href="{{ url('/manifest.webmanifest') }}">
