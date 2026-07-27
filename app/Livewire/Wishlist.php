@@ -38,9 +38,6 @@ class Wishlist extends Component
 
     /**
      * Take a title off the wishlist.
-     *
-     * The delete runs through the user's own relation, so an id belonging to somebody else simply
-     * matches nothing — there is no ownership check to forget.
      */
     public function remove(int $itemId): void
     {

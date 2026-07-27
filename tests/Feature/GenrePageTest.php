@@ -39,9 +39,9 @@ class GenrePageTest extends TestCase
             ->assertSee('Se7en');
     }
 
-    public function test_it_404s_for_an_unknown_media_type(): void
+    public function test_it_redirects_to_the_frontpage_for_an_unknown_media_type(): void
     {
-        $this->get('/genre/podcast/28')->assertNotFound();
+        $this->get('/genre/podcast/28')->assertRedirect(url('/'));
     }
 
     public function test_it_redirects_to_the_frontpage_for_an_unknown_genre_id(): void
@@ -50,7 +50,7 @@ class GenrePageTest extends TestCase
 
         // 999 is not in the faked genre list, for either media type.
         $this->get('/genre/movie/999')->assertRedirect(url('/'));
-        $this->get('/genre/tv/999')->assertRedirect(url('/'));
+        $this->get('/genre/series/999')->assertRedirect(url('/'));
     }
 
     public function test_pagination_controls_move_between_pages(): void

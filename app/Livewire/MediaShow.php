@@ -2,7 +2,7 @@
 
 namespace App\Livewire;
 
-use App\Enums\MediaType;
+use App\Livewire\Concerns\InteractsWithMediaType;
 use App\Models\User;
 use App\Services\MovieClient;
 use Illuminate\Support\Facades\Auth;
@@ -21,12 +21,7 @@ use Livewire\Component;
 #[Layout('components.layouts.app')]
 class MediaShow extends Component
 {
-    /**
-     * Media type as the enum's backing value ("movie" or "tv"). Locked: it comes from the route and
-     * must never be changed client-side (an invalid value would break MediaType::from in render()).
-     */
-    #[Locked]
-    public string $type;
+    use InteractsWithMediaType;
 
     /** TMDB title id, from the route. Locked so it can't be tampered with client-side. */
     #[Locked]
@@ -34,13 +29,16 @@ class MediaShow extends Component
 
     public function mount(string $type, int $id): mixed
     {
-        // Reject anything that isn't a real media type before doing any work.
-        $this->type = (MediaType::tryFrom($type) ?? abort(404))->value;
+        // Anything that isn't a media type this site serves goes back to the frontpage.
+        if (! $this->resolveMediaType($type)) {
+            return null;
+        }
+
         $this->mediaId = $id;
 
-        // No title with this id (or it's the wrong media type)? Send the visitor back to the
+        // No title with this id Send the visitor back to the
         // frontpage rather than showing a dead page.
-        if (app(MovieClient::class)->detail($id, MediaType::from($this->type)) === null) {
+        if (app(MovieClient::class)->detail($id, $this->mediaType) === null) {
             return $this->redirect(url('/'), navigate: true);
         }
 
@@ -58,7 +56,7 @@ class MediaShow extends Component
 
         return $user instanceof User && $user->wishlistItems()
             ->where('tmdb_id', $this->mediaId)
-            ->where('media_type', MediaType::from($this->type))
+            ->where('media_type', $this->mediaType)
             ->exists();
     }
 
@@ -67,21 +65,20 @@ class MediaShow extends Component
      */
     public function toggleWishlist(): mixed
     {
-        $mediaType = MediaType::from($this->type);
         $user = Auth::user();
 
         if (! $user instanceof User) {
             // The intended URL has to be rebuilt from the component's own state: this action posts
             // to /livewire/update, so url()->current() would send the visitor to the update
             // endpoint after signing in rather than back to the title they were looking at.
-            session()->put('url.intended', url("/{$mediaType->routeSegment()}/{$this->mediaId}"));
+            session()->put('url.intended', url("/{$this->mediaType->routeSegment()}/{$this->mediaId}"));
 
             return $this->redirect(route('login'), navigate: true);
         }
 
         $saved = $user->wishlistItems()
             ->where('tmdb_id', $this->mediaId)
-            ->where('media_type', $mediaType);
+            ->where('media_type', $this->mediaType);
 
         if ($saved->exists()) {
             $saved->delete();
@@ -90,7 +87,7 @@ class MediaShow extends Component
             // unique index would turn the second insert into a 500.
             $user->wishlistItems()->firstOrCreate([
                 'tmdb_id' => $this->mediaId,
-                'media_type' => $mediaType,
+                'media_type' => $this->mediaType,
             ]);
         }
 
@@ -104,10 +101,9 @@ class MediaShow extends Component
     public function render()
     {
         $client = app(MovieClient::class);
-        $mediaType = MediaType::from($this->type);
 
         // Present because mount() redirected away when it wasn't (cache hit here).
-        $detail = $client->detail($this->mediaId, $mediaType);
+        $detail = $client->detail($this->mediaId, $this->mediaType);
 
         return view('livewire.media-show', [
             'detail' => $detail,

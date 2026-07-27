@@ -43,7 +43,7 @@
                             {{ number_format($row['page']->totalResults) }} titles
                         </span>
                     </div>
-                    <a href="{{ url("/genre/{$currentType->value}/{$row['genre']->id}") }}" wire:navigate
+                    <a href="{{ url("/genre/{$currentType->routeSegment()}/{$row['genre']->id}") }}" wire:navigate
                        class="shrink-0 text-sm font-semibold text-brand transition hover:text-pop">
                         See all →
                     </a>
