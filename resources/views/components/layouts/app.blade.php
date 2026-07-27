@@ -7,6 +7,17 @@
 
     <title>{{ $title ?? 'CouchPotato — Movies & Series' }}</title>
 
+    {{-- Installable to a phone's home screen. theme-color matches the sticky header so the status
+         bar blends into it rather than showing a seam. --}}
+    <link rel="manifest" href="{{ url('/manifest.webmanifest') }}">
+    <meta name="theme-color" content="#0b1020">
+
+    {{-- iOS ignores the manifest's icons and standalone flag; these are its equivalents. --}}
+    <link rel="apple-touch-icon" href="{{ url('/icons/apple-touch-icon.png') }}">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="CouchPotato">
+
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-screen font-sans text-slate-100 antialiased">
