@@ -1,41 +1,30 @@
 <div>
-    {{-- Hero --}}
-    <section class="relative overflow-hidden rounded-3xl border border-white/10 bg-night-2/60 px-6 py-12 sm:px-10 sm:py-16">
-        {{-- Colourful ambient glows --}}
-        <div class="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-grape/30 blur-3xl"></div>
-        <div class="pointer-events-none absolute -bottom-24 -left-16 h-72 w-72 rounded-full bg-brand/20 blur-3xl"></div>
+    {{-- Toolbar: what the page is, and the one control it needs. Wraps to two rows on narrow
+         screens so the toggle keeps its full width rather than being squeezed. --}}
+    <header class="flex flex-wrap items-center justify-between gap-x-6 gap-y-4 border-b border-white/10 pb-5">
+        <h1 class="font-display text-2xl font-bold sm:text-3xl">Browse by genre</h1>
 
-        <div class="relative">
-            <p class="font-display text-sm font-semibold uppercase tracking-[0.2em] text-brand">Your next binge, sorted</p>
-            <h1 class="mt-3 max-w-2xl font-display text-4xl font-bold leading-[1.05] sm:text-6xl">
-                Great {{ $currentType === \App\Enums\MediaType::Tv ? 'series' : 'movies' }},
-                <span class="text-gradient">by the genre</span> you're in the mood for.
-            </h1>
-            <p class="mt-4 max-w-xl text-slate-300">
-                Explore hand-picked genres, dive into any title's details, and build a wishlist you'll actually get to.
-            </p>
-
-            {{-- Movies / Series toggle --}}
-            <div class="mt-8 inline-flex rounded-full border border-white/10 bg-night/60 p-1 backdrop-blur">
-                @foreach ($this->mediaTypes as $type)
-                    <button type="button" wire:click="setMediaType('{{ $type['value'] }}')"
-                            @class([
-                                'rounded-full px-5 py-2 text-sm font-semibold transition',
-                                'bg-linear-to-r from-brand to-brand-2 text-night shadow' => $currentType->value === $type['value'],
-                                'text-slate-300 hover:text-white' => $currentType->value !== $type['value'],
-                            ])>
-                        {{ $type['label'] }}
-                    </button>
-                @endforeach
-            </div>
+        {{-- Movies / Series toggle --}}
+        <div class="inline-flex rounded-full border border-white/10 bg-night/60 p-1 backdrop-blur">
+            @foreach ($this->mediaTypes as $type)
+                <button type="button" wire:click="setMediaType('{{ $type['value'] }}')"
+                        @class([
+                            'rounded-full px-5 py-2 text-sm font-semibold transition',
+                            'bg-linear-to-r from-brand to-brand-2 text-night shadow' => $currentType->value === $type['value'],
+                            'text-slate-300 hover:text-white' => $currentType->value !== $type['value'],
+                        ])>
+                    {{ $type['label'] }}
+                </button>
+            @endforeach
         </div>
-    </section>
+    </header>
 
-    {{-- Genre rows --}}
-    <div wire:loading.class="opacity-50" wire:target="setMediaType" class="transition">
+    {{-- Genre rows. Spacing lives on the container so the first row sits close to the toolbar
+         instead of inheriting the gap meant for the space between rows. --}}
+    <div wire:loading.class="opacity-50" wire:target="setMediaType" class="mt-8 space-y-12 transition">
         @forelse ($rows as $row)
             @continue ($row['page']->items->isEmpty())
-            <section class="mt-12" wire:key="genre-{{ $currentType->value }}-{{ $row['genre']->id }}">
+            <section wire:key="genre-{{ $currentType->value }}-{{ $row['genre']->id }}">
                 <div class="mb-4 flex items-end justify-between gap-4">
                     <div class="flex items-baseline gap-3">
                         <h2 class="font-display text-2xl font-semibold sm:text-3xl">{{ $row['genre']->name }}</h2>
@@ -75,7 +64,7 @@
                 </div>
             </section>
         @empty
-            <p class="mt-12 text-center text-slate-400">No genres available right now.</p>
+            <p class="text-center text-slate-400">No genres available right now.</p>
         @endforelse
     </div>
 </div>
