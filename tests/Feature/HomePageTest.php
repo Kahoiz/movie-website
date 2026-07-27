@@ -63,6 +63,22 @@ class HomePageTest extends TestCase
             ->assertSee('Fight Club');
     }
 
+    public function test_the_frontpage_leads_with_a_compact_toolbar_rather_than_a_hero(): void
+    {
+        $this->fakeTmdb();
+
+        $this->get('/')
+            ->assertOk()
+            // A real heading survives the hero being removed — it is the page's only h1.
+            ->assertSee('Browse by genre')
+            ->assertSee('<h1', escape: false)
+            // The toggle is the one part of the old hero worth keeping.
+            ->assertSee('setMediaType', escape: false)
+            // …and the marketing copy that made it bulky is gone.
+            ->assertDontSee('Explore hand-picked genres')
+            ->assertDontSee("you're in the mood for", escape: false);
+    }
+
     public function test_toggling_to_series_shows_only_available_tv_genres(): void
     {
         $this->fakeTmdb();

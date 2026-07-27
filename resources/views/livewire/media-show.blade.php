@@ -1,11 +1,19 @@
 <div x-data="{ trailerOpen: false }">
     {{-- Page-wide backdrop: fixed behind all content and faded into the dark base, so the title's
-         imagery fills the background instead of being boxed into the hero card. --}}
+         imagery fills the background instead of being boxed into the hero card.
+
+         The wrapper covers the whole viewport in flat night, which deliberately masks the coloured
+         edge gradients the body paints elsewhere. The artwork only occupies the top 80vh, so
+         without this the body's colour resumed below it and the two met in a visible seam — on a
+         title page the art should be the only thing in the background.
+
+         Titles with no backdrop skip this entirely and keep the body's gradient, rather than
+         sitting on a flat black page with nothing behind them. --}}
     @if ($detail->backdropUrl())
-        <div aria-hidden="true" class="pointer-events-none fixed inset-x-0 top-0 -z-10 h-[80vh]">
+        <div aria-hidden="true" class="pointer-events-none fixed inset-0 -z-10 bg-night">
             <img src="{{ $detail->backdropUrl() }}" alt=""
-                 class="h-full w-full object-cover object-top">
-            <div class="absolute inset-0 bg-linear-to-b from-night/50 via-night/80 to-night"></div>
+                 class="h-[80vh] w-full object-cover object-top">
+            <div class="absolute inset-x-0 top-0 h-[80vh] bg-linear-to-b from-night/50 via-night/80 to-night"></div>
         </div>
     @endif
 
