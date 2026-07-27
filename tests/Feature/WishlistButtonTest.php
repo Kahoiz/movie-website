@@ -159,7 +159,7 @@ class WishlistButtonTest extends TestCase
         $user = User::factory()->create();
 
         Livewire::actingAs($user)
-            ->test(MediaShow::class, ['type' => 'tv', 'id' => 1399])
+            ->test(MediaShow::class, ['type' => 'series', 'id' => 1399])
             ->call('toggleWishlist');
 
         $this->assertDatabaseHas('wishlist_items', [
@@ -173,7 +173,7 @@ class WishlistButtonTest extends TestCase
     {
         $this->fakeSeries();
 
-        Livewire::test(MediaShow::class, ['type' => 'tv', 'id' => 1399])
+        Livewire::test(MediaShow::class, ['type' => 'series', 'id' => 1399])
             ->call('toggleWishlist');
 
         $this->assertSame(url('/series/1399'), session('url.intended'));

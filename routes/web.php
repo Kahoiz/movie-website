@@ -12,15 +12,15 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', Home::class);
 
-// Full listing for a genre. {type} is the media type ("movie" or "tv"); {id} is the TMDB genre id.
-Route::get('/genre/{type}/{id}', GenreShow::class)
-    ->whereIn('type', ['movie', 'tv'])
-    ->whereNumber('id');
+// Full listing for a genre. {type} is a URL segment ("movie" or "series" — never TMDB's "tv");
+// {id} is the TMDB genre id. The type is deliberately unconstrained here so the component can
+// redirect an unknown one to the frontpage rather than the router 404ing it.
+Route::get('/genre/{type}/{id}', GenreShow::class)->whereNumber('id');
 
 // Detail page for a single title. Movies live under /movie, series under /series (not TMDB's "tv");
-// each route passes the matching TMDB media type into the shared component as a default.
+// each route passes its own URL segment into the shared component, which resolves it to a MediaType.
 Route::get('/movie/{id}', MediaShow::class)->whereNumber('id')->defaults('type', 'movie');
-Route::get('/series/{id}', MediaShow::class)->whereNumber('id')->defaults('type', 'tv');
+Route::get('/series/{id}', MediaShow::class)->whereNumber('id')->defaults('type', 'series');
 
 // Auth: registration + login are for guests only; logout requires an authenticated session.
 Route::middleware('guest')->group(function () {

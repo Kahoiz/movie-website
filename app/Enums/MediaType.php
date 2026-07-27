@@ -22,4 +22,19 @@ enum MediaType: string
             self::Tv => 'series',
         };
     }
+
+    /**
+     * The inverse of {@see self::routeSegment()}: turn a URL segment back into a media type.
+     *
+     * This is the only way a media type should be read out of a URL. Note "tv" is rejected — it is
+     * what TMDB and the database call it, never what this site's addresses call it.
+     */
+    public static function fromRouteSegment(?string $segment): ?self
+    {
+        return match ($segment) {
+            'movie' => self::Movie,
+            'series' => self::Tv,
+            default => null,
+        };
+    }
 }
