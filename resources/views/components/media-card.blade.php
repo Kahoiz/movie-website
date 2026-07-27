@@ -1,4 +1,4 @@
-@props(['item'])
+@props(['item', 'subtitle' => null])
 
 {{-- A poster "card" for a movie or series. Links to the title's detail page. --}}
 <a href="{{ $item->detailUrl() }}" wire:navigate class="group block">
@@ -18,4 +18,9 @@
     <p class="mt-2 line-clamp-2 text-sm font-medium text-slate-300 transition group-hover:text-white">
         {{ $item->title }}
     </p>
+
+    {{-- Optional second line: on a person's page this is the character played or the job done. --}}
+    @if ($subtitle)
+        <p class="line-clamp-1 text-xs text-slate-500">{{ $subtitle }}</p>
+    @endif
 </a>

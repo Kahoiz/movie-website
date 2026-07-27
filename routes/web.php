@@ -5,6 +5,7 @@ use App\Livewire\Auth\Register;
 use App\Livewire\GenreShow;
 use App\Livewire\Home;
 use App\Livewire\MediaShow;
+use App\Livewire\PersonShow;
 use App\Livewire\Wishlist;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -21,6 +22,9 @@ Route::get('/genre/{type}/{id}', GenreShow::class)->whereNumber('id');
 // each route passes its own URL segment into the shared component, which resolves it to a MediaType.
 Route::get('/movie/{id}', MediaShow::class)->whereNumber('id')->defaults('type', 'movie');
 Route::get('/series/{id}', MediaShow::class)->whereNumber('id')->defaults('type', 'series');
+
+// A cast or crew member's own page, reached from the carousels on a title's detail page.
+Route::get('/person/{id}', PersonShow::class)->whereNumber('id');
 
 // Auth: registration + login are for guests only; logout requires an authenticated session.
 Route::middleware('guest')->group(function () {

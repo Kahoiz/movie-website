@@ -350,4 +350,71 @@ class MovieClientTest extends TestCase
 
         Http::assertSentCount(1);
     }
+
+    public function test_it_fetches_a_person_with_combined_credits_appended(): void
+    {
+        Http::fake([
+            'https://api.themoviedb.org/3/person/287*' => Http::response([
+                'id' => 287,
+                'name' => 'Brad Pitt',
+                'combined_credits' => ['cast' => [], 'crew' => []],
+            ], 200),
+        ]);
+
+        $client = new MovieClient(baseUrl: 'https://api.themoviedb.org/3', apiKey: 'test-key');
+
+        $person = $client->person(287);
+
+        $this->assertNotNull($person);
+        $this->assertSame('Brad Pitt', $person->name);
+
+        Http::assertSent(function (Request $request) {
+            return str_contains($request->url(), '/person/287')
+                && $request['append_to_response'] === 'combined_credits';
+        });
+    }
+
+    public function test_it_returns_null_for_an_unknown_person(): void
+    {
+        Http::fake([
+            'https://api.themoviedb.org/3/person/999999*' => Http::response(['status_code' => 34], 404),
+        ]);
+
+        $client = new MovieClient(baseUrl: 'https://api.themoviedb.org/3', apiKey: 'test-key');
+
+        $this->assertNull($client->person(999999));
+    }
+
+    public function test_it_does_not_cache_a_missing_person(): void
+    {
+        Http::fake([
+            'https://api.themoviedb.org/3/person/999999*' => Http::response(['status_code' => 34], 404),
+        ]);
+
+        $client = new MovieClient(baseUrl: 'https://api.themoviedb.org/3', apiKey: 'test-key');
+
+        // A 404 must stay uncached, so a person TMDB adds later isn't hidden for the whole TTL.
+        $client->person(999999);
+        $client->person(999999);
+
+        Http::assertSentCount(2);
+    }
+
+    public function test_it_caches_a_successful_person_lookup(): void
+    {
+        Http::fake([
+            'https://api.themoviedb.org/3/person/287*' => Http::response([
+                'id' => 287,
+                'name' => 'Brad Pitt',
+                'combined_credits' => ['cast' => [], 'crew' => []],
+            ], 200),
+        ]);
+
+        $client = new MovieClient(baseUrl: 'https://api.themoviedb.org/3', apiKey: 'test-key');
+
+        $client->person(287);
+        $client->person(287);
+
+        Http::assertSentCount(1);
+    }
 }

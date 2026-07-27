@@ -4,6 +4,7 @@ namespace App\DTO;
 
 use App\Enums\MediaType;
 use App\Support\ImageHelper;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 /**
@@ -55,6 +56,21 @@ final class MediaDetail
         public readonly Collection $cast,
         public readonly Collection $directors,
         public readonly ?string $trailerKey,
+        /** ISO 639-1 code of the language it was made in ("en", "ja"), or null when TMDB has none. */
+        public readonly ?string $originalLanguage,
+        /**
+         * Raw TMDB production status. The vocabulary differs by media type: movies use
+         * Released / Post Production / In Production / Planned, series use Returning Series /
+         * Ended / Canceled. {@see self::statusLabel()} turns either into something readable.
+         */
+        public readonly ?string $status,
+        /**
+         * Release date (movies) or first air date (series), or null when TMDB has none.
+         *
+         * Kept alongside {@see self::$year} because the full date is what actually settles whether
+         * a title is out — see {@see self::isReleased()}.
+         */
+        public readonly ?Carbon $releaseDate,
     ) {}
 
     /**
@@ -85,7 +101,72 @@ final class MediaDetail
                 ->values(),
             directors: self::directorsFrom($data, $isSeries),
             trailerKey: self::trailerKeyFrom($data['videos']['results'] ?? []),
+            originalLanguage: $data['original_language'] ?? null,
+            status: $data['status'] ?? null,
+            releaseDate: self::dateFrom($data[$isSeries ? 'first_air_date' : 'release_date'] ?? null),
         );
+    }
+
+    /**
+     * Whether the title is actually out yet.
+     *
+     * The date wins over TMDB's `status`, which is not maintained reliably for upcoming titles —
+     * Spider-Man: Brand New Day was published as "Released" with a release date a year away. With
+     * no date to check against there is nothing to contradict, so the status is trusted.
+     */
+    public function isReleased(): bool
+    {
+        if ($this->releaseDate === null) {
+            return ! in_array($this->status, ['Post Production', 'In Production', 'Planned', 'Rumored'], true);
+        }
+
+        return ! $this->releaseDate->isFuture();
+    }
+
+    /**
+     * The original language as a word rather than an ISO code ("ja" → "Japanese").
+     *
+     * TMDB occasionally uses codes outside the standard, which intl can't resolve and hands back
+     * unchanged — in that case the uppercased code is shown, since something beats nothing.
+     */
+    public function languageName(): ?string
+    {
+        if ($this->originalLanguage === null || $this->originalLanguage === '') {
+            return null;
+        }
+
+        // intl returns false on failure, and hands the code straight back when it can't resolve it.
+        $name = \Locale::getDisplayLanguage($this->originalLanguage, 'en');
+
+        return $name === false || strcasecmp($name, $this->originalLanguage) === 0
+            ? strtoupper($this->originalLanguage)
+            : $name;
+    }
+
+    /**
+     * The production status in readable words, or null when TMDB gives none.
+     *
+     * Only the awkward values are rewritten — anything unmapped passes through untouched, so a
+     * status TMDB adds later still shows rather than silently disappearing.
+     */
+    public function statusLabel(): ?string
+    {
+        // A date in the future settles it, whatever TMDB's status claims.
+        if ($this->releaseDate !== null && $this->releaseDate->isFuture()) {
+            return 'Coming soon';
+        }
+
+        if ($this->status === null || $this->status === '') {
+            return null;
+        }
+
+        return match ($this->status) {
+            'Post Production' => 'Coming soon',
+            'In Production' => 'In production',
+            'Returning Series' => 'Returning series',
+            'Canceled' => 'Cancelled',
+            default => $this->status,
+        };
     }
 
     /**
@@ -169,6 +250,18 @@ final class MediaDetail
     /**
      * Pull the four-digit year out of a TMDB date string ("YYYY-MM-DD"), or null when absent/invalid.
      */
+    /**
+     * Parse a TMDB date, tolerating the empty strings it sends instead of null.
+     */
+    private static function dateFrom(?string $date): ?Carbon
+    {
+        if ($date === null || trim($date) === '') {
+            return null;
+        }
+
+        return Carbon::parse($date);
+    }
+
     private static function yearFromDate(?string $date): ?int
     {
         if ($date === null || strlen($date) < 4) {
