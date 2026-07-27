@@ -5,6 +5,7 @@ use App\Livewire\Auth\Register;
 use App\Livewire\GenreShow;
 use App\Livewire\Home;
 use App\Livewire\MediaShow;
+use App\Livewire\Wishlist;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
@@ -26,6 +27,9 @@ Route::middleware('guest')->group(function () {
     Route::get('/register', Register::class)->name('register');
     Route::get('/login', Login::class)->name('login');
 });
+
+// The signed-in user's saved titles. Guests are bounced to login by the auth middleware.
+Route::get('/wishlist', Wishlist::class)->middleware('auth')->name('wishlist');
 
 Route::post('/logout', function (Request $request) {
     Auth::guard('web')->logout();

@@ -14,7 +14,6 @@
     <header class="sticky top-0 z-40 border-b border-white/10 bg-night/80 backdrop-blur-md">
         <div class="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
             <a href="{{ url('/') }}" class="group flex items-center gap-2" wire:navigate>
-                <span class="text-xl transition-transform duration-300 group-hover:-rotate-12 sm:text-2xl">🥔</span>
                 <span class="text-gradient font-display text-xl font-bold tracking-tight sm:text-2xl">CouchPotato</span>
             </a>
 
@@ -63,7 +62,6 @@
     <footer class="mt-16 border-t border-white/10">
         <div class="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-8 text-sm text-slate-400 sm:flex-row sm:items-center sm:justify-between sm:px-6">
             <p class="flex items-center gap-2">
-                <span>🥔</span>
                 <span class="font-display font-semibold text-slate-200">CouchPotato</span>
                 <span class="text-slate-500">· your next binge, sorted.</span>
             </p>

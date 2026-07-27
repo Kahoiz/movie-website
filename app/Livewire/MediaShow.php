@@ -3,7 +3,10 @@
 namespace App\Livewire;
 
 use App\Enums\MediaType;
+use App\Models\User;
 use App\Services\MovieClient;
+use Illuminate\Support\Facades\Auth;
+use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -36,10 +39,64 @@ class MediaShow extends Component
         $this->mediaId = $id;
 
         // No title with this id (or it's the wrong media type)? Send the visitor back to the
-        // frontpage rather than showing a dead page. The lookup is cached, so render() reuses it.
+        // frontpage rather than showing a dead page.
         if (app(MovieClient::class)->detail($id, MediaType::from($this->type)) === null) {
             return $this->redirect(url('/'), navigate: true);
         }
+
+        return null;
+    }
+
+    /**
+     * Is this title already on the signed-in user's wishlist? Always false for guests, so the button
+     * reads "Add to wishlist" until they sign in.
+     */
+    #[Computed]
+    public function inWishlist(): bool
+    {
+        $user = Auth::user();
+
+        return $user instanceof User && $user->wishlistItems()
+            ->where('tmdb_id', $this->mediaId)
+            ->where('media_type', MediaType::from($this->type))
+            ->exists();
+    }
+
+    /**
+     * Add this title to the wishlist, or take it off if it's already there.
+     */
+    public function toggleWishlist(): mixed
+    {
+        $mediaType = MediaType::from($this->type);
+        $user = Auth::user();
+
+        if (! $user instanceof User) {
+            // The intended URL has to be rebuilt from the component's own state: this action posts
+            // to /livewire/update, so url()->current() would send the visitor to the update
+            // endpoint after signing in rather than back to the title they were looking at.
+            session()->put('url.intended', url("/{$mediaType->routeSegment()}/{$this->mediaId}"));
+
+            return $this->redirect(route('login'), navigate: true);
+        }
+
+        $saved = $user->wishlistItems()
+            ->where('tmdb_id', $this->mediaId)
+            ->where('media_type', $mediaType);
+
+        if ($saved->exists()) {
+            $saved->delete();
+        } else {
+            // firstOrCreate rather than create: a double-click fires the action twice, and the
+            // unique index would turn the second insert into a 500.
+            $user->wishlistItems()->firstOrCreate([
+                'tmdb_id' => $this->mediaId,
+                'media_type' => $mediaType,
+            ]);
+        }
+
+        // Computed properties are cached for the request — clear it so the button re-renders with
+        // the state it has now, not the one it had when the action started.
+        unset($this->inWishlist);
 
         return null;
     }

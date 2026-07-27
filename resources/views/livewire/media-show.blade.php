@@ -92,11 +92,14 @@
                         </button>
                     @endif
 
-                    {{-- Wishlist button — wired to auth + storage in a later step --}}
-                    <button type="button"
-                            class="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-5 py-2.5 text-sm font-semibold text-slate-200 transition hover:border-pop/50 hover:text-white">
-                        <span>🤍</span>
-                        Add to wishlist
+                    {{-- Wishlist toggle. Guests are bounced to login and returned here afterwards. --}}
+                    <button type="button" wire:click="toggleWishlist" wire:loading.attr="disabled"
+                            class="inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition disabled:opacity-60
+                                   {{ $this->inWishlist
+                                       ? 'border border-pop/60 bg-pop/15 text-white hover:bg-pop/25'
+                                       : 'border border-white/15 bg-white/5 text-slate-200 hover:border-pop/50 hover:text-white' }}">
+                        <span>{{ $this->inWishlist ? '❤️' : '🤍' }}</span>
+                        {{ $this->inWishlist ? 'Remove from wishlist' : 'Add to wishlist' }}
                     </button>
                 </div>
             </div>
