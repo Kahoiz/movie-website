@@ -7,6 +7,23 @@
 
     <title>{{ $title ?? 'CouchPotato — Movies & Series' }}</title>
 
+    {{-- Browser tab. The .ico is declared as well as the PNGs because browsers and crawlers request
+         /favicon.ico regardless of what the markup says. --}}
+    <link rel="icon" href="{{ url('/favicon.ico') }}" sizes="32x32">
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ url('/icons/favicon-32.png') }}">
+    <link rel="icon" type="image/png" sizes="16x16" href="{{ url('/icons/favicon-16.png') }}">
+
+    {{-- Installable to a phone's home screen. theme-color matches the sticky header so the status
+         bar blends into it rather than showing a seam. --}}
+    <link rel="manifest" href="{{ url('/manifest.webmanifest') }}">
+    <meta name="theme-color" content="#0b1020">
+
+    {{-- iOS ignores the manifest's icons and standalone flag; these are its equivalents. --}}
+    <link rel="apple-touch-icon" href="{{ url('/icons/apple-touch-icon.png') }}">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="CouchPotato">
+
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-screen font-sans text-slate-100 antialiased">

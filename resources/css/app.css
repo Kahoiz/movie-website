@@ -55,3 +55,34 @@
 [x-cloak] {
     display: none !important;
 }
+
+/*
+ * Press-and-hold progress ring on wishlist cards (touch devices).
+ *
+ * 2πr for r=20 — the full circumference, so offsetting by it hides the stroke entirely and
+ * animating to 0 sweeps it clockwise into view.
+ *
+ * A keyframe rather than a transition, because the class is toggled off the moment a press is
+ * cancelled and re-added on the next one: removing and re-adding a class restarts an animation
+ * reliably, whereas a transition on an element that was just made visible frequently doesn't fire.
+ *
+ * The 500ms MUST match HOLD_MS in resources/js/app.js — the JS timer is what actually commits the
+ * removal, and this only shows how far along it is.
+ */
+@keyframes hold-progress {
+    from {
+        stroke-dashoffset: 125.664px;
+    }
+    to {
+        stroke-dashoffset: 0;
+    }
+}
+
+.hold-ring {
+    stroke-dasharray: 125.664px;
+    stroke-dashoffset: 125.664px;
+}
+
+.hold-ring--running {
+    animation: hold-progress 500ms linear forwards;
+}

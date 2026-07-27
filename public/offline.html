@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b1020">
+<title>Offline — CouchPotato</title>
+<!--
+    Shown by the service worker when a navigation fails. It is displayed precisely when the network
+    is unavailable, so everything here is inline: no stylesheet, no script, no build assets, no
+    webfonts. Anything external would simply fail to load.
+-->
+<style>
+    * { box-sizing: border-box; }
+    body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 1.5rem;
+        text-align: center;
+        background: #0b1020;
+        color: #e2e8f0;
+        font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    .card { max-width: 26rem; }
+    .mark { font-size: 3.5rem; line-height: 1; }
+    h1 { margin: 1rem 0 0; font-size: 1.5rem; font-weight: 700; }
+    p { margin: 0.75rem 0 0; color: #94a3b8; line-height: 1.6; }
+    button {
+        margin-top: 1.75rem;
+        padding: 0.7rem 1.4rem;
+        border: 0;
+        border-radius: 9999px;
+        font: inherit;
+        font-weight: 600;
+        color: #0b1020;
+        background: linear-gradient(100deg, #ffb703, #ff006e 55%, #8338ec);
+        cursor: pointer;
+    }
+    button:hover { filter: brightness(1.1); }
+</style>
+</head>
+<body>
+<div class="card">
+    <div class="mark">🥔</div>
+    <h1>You're offline</h1>
+    <p>CouchPotato needs a connection to fetch titles from TMDB. Check your network and try again — your wishlist is safe on the server.</p>
+    <button type="button" onclick="location.reload()">Try again</button>
+</div>
+</body>
+</html>

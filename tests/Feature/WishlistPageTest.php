@@ -150,6 +150,22 @@ class WishlistPageTest extends TestCase
         $this->assertSame(0, $user->wishlistItems()->count());
     }
 
+    public function test_cards_wire_up_the_press_and_hold_affordance(): void
+    {
+        $this->fakeTitles();
+        $user = $this->userWithMovie();
+        $item = $user->wishlistItems()->first();
+
+        // The name has to match the Alpine component registered in resources/js/app.js, and the ring
+        // has to carry the class its keyframe is defined against in resources/css/app.css. Rename
+        // either without the other and the gesture silently stops working.
+        $this->actingAs($user)
+            ->get('/wishlist')
+            ->assertOk()
+            ->assertSee("holdToRemove({$item->id})", escape: false)
+            ->assertSee('hold-ring', escape: false);
+    }
+
     public function test_removing_another_users_row_does_nothing(): void
     {
         $this->fakeTitles();
