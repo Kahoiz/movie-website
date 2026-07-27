@@ -12,7 +12,7 @@ enum MediaType: string
     case Tv = 'tv';
 
     /**
-     * URL segment used in this app's own detail routes. Series live under /series rather than
+     * Series are accessed with /series rather than
      * TMDB's "tv", so the route segment differs from the backing value.
      */
     public function routeSegment(): string
