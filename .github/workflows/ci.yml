@@ -10,39 +10,44 @@ jobs:
     name: PHPStan
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
           extensions: mbstring
-          cache: composer
-      - run: composer install --no-interaction --prefer-dist --optimize-autoloader
+      # Installs from composer.lock and handles its own caching. setup-php has no `cache` input —
+      # passing one is silently ignored, which is how this repo ended up with no caching at all.
+      - uses: ramsey/composer-install@v3
+        with:
+          composer-options: "--optimize-autoloader"
       - run: composer run phpstan
 
   pint:
     name: Pint (code style)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
           extensions: mbstring
-          cache: composer
-      - run: composer install --no-interaction --prefer-dist --optimize-autoloader
+      - uses: ramsey/composer-install@v3
+        with:
+          composer-options: "--optimize-autoloader"
       - run: composer run pint-check
 
   ide-helper:
     name: IDE Helper
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
           extensions: mbstring, pdo, pdo_sqlite, sqlite3
-          cache: composer
-      - run: composer install --no-interaction --prefer-dist --optimize-autoloader
+      - uses: ramsey/composer-install@v3
+        with:
+          composer-options: "--optimize-autoloader"
       - name: Verify IDE Helper generation
         run: composer run ide-helper
 
@@ -50,13 +55,14 @@ jobs:
     name: Tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
           extensions: mbstring, pdo, pdo_sqlite, sqlite3
-          cache: composer
-      - run: composer install --no-interaction --prefer-dist --optimize-autoloader
+      - uses: ramsey/composer-install@v3
+        with:
+          composer-options: "--optimize-autoloader"
       - name: Run Tests
         run: |
           cp .env.example .env
