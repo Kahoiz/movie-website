@@ -14,7 +14,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
-          extensions: mbstring
+          extensions: mbstring, intl
       # Installs from composer.lock and handles its own caching. setup-php has no `cache` input —
       # passing one is silently ignored, which is how this repo ended up with no caching at all.
       - uses: ramsey/composer-install@v3
@@ -30,7 +30,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
-          extensions: mbstring
+          extensions: mbstring, intl
       - uses: ramsey/composer-install@v3
         with:
           composer-options: "--optimize-autoloader"
@@ -44,7 +44,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
-          extensions: mbstring, pdo, pdo_sqlite, sqlite3
+          extensions: mbstring, intl, pdo, pdo_sqlite, sqlite3
       - uses: ramsey/composer-install@v3
         with:
           composer-options: "--optimize-autoloader"
@@ -59,7 +59,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
-          extensions: mbstring, pdo, pdo_sqlite, sqlite3
+          extensions: mbstring, intl, pdo, pdo_sqlite, sqlite3
       - uses: ramsey/composer-install@v3
         with:
           composer-options: "--optimize-autoloader"

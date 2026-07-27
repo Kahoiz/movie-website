@@ -55,6 +55,21 @@
                             <span class="text-xs font-normal text-slate-400">/ 10</span>
                         </span>
                     @endif
+
+                    {{-- Production status. Anything still unreleased is highlighted; everything
+                         already out sits quiet, since that's the answer for most titles. --}}
+                    @if ($detail->statusLabel())
+                        {{-- Branches on isReleased(), not the raw status: TMDB marks upcoming films
+                             "Released", so reading the status directly would give a title that is a
+                             year away the same muted styling as one already out. --}}
+                        <span @class([
+                            'rounded-full px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wide',
+                            'bg-brand/20 text-brand' => ! $detail->isReleased(),
+                            'bg-white/10 text-slate-300' => $detail->isReleased(),
+                        ])>
+                            {{ $detail->statusLabel() }}
+                        </span>
+                    @endif
                 </div>
 
                 <h1 class="mt-2 font-display text-3xl font-bold leading-tight sm:text-4xl lg:text-5xl">
@@ -87,6 +102,14 @@
                     <p class="mt-5 text-sm text-slate-400">
                         <span class="font-semibold text-slate-200">{{ $detail->directorsLabel() }}:</span>
                         {{ $detail->directors->join(', ') }}
+                    </p>
+                @endif
+
+                {{-- The language it was made in, not the language it's available in. --}}
+                @if ($detail->languageName())
+                    <p class="mt-2 text-sm text-slate-400">
+                        <span class="font-semibold text-slate-200">Original language:</span>
+                        {{ $detail->languageName() }}
                     </p>
                 @endif
 

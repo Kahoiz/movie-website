@@ -5,6 +5,7 @@ namespace App\Services;
 use App\DTO\Genre;
 use App\DTO\MediaDetail;
 use App\DTO\MediaPage;
+use App\DTO\PersonDetail;
 use App\Enums\MediaType;
 use App\Traits\MakesRequests;
 use Illuminate\Http\Client\Response;
@@ -123,5 +124,37 @@ class MovieClient
         }
 
         return MediaDetail::fromArray($data, $mediaType);
+    }
+
+    /**
+     * A single person with their full filmography, or null when TMDB has no such person id.
+     *
+     * combined_credits is appended so the page gets their movie and TV credits in one request
+     * rather than one per media type. Cached like {@see self::detail()}; unsuccessful responses are
+     * not cached, so a person TMDB adds later isn't hidden for the whole TTL.
+     *
+     * @param  int  $id  TMDB person id.
+     */
+    public function person(int $id): ?PersonDetail
+    {
+        $cacheKey = "tmdb.person.{$id}";
+
+        // Cache the raw TMDB payload (plain arrays), then hydrate — see genres() for why.
+        $data = Cache::get($cacheKey);
+
+        if ($data === null) {
+            $response = $this->get("person/{$id}", [
+                'append_to_response' => 'combined_credits',
+            ]);
+
+            if (! $response->successful()) {
+                return null;
+            }
+
+            $data = $response->json();
+            Cache::put($cacheKey, $data, self::DETAIL_CACHE_TTL);
+        }
+
+        return PersonDetail::fromArray($data);
     }
 }

@@ -82,6 +82,48 @@ class DetailPageTest extends TestCase
         $this->get('/movie/999999')->assertRedirect(url('/'));
     }
 
+    public function test_it_shows_the_original_language_and_release_status(): void
+    {
+        Http::fake([
+            '*/movie/550*' => Http::response([
+                'id' => 550,
+                'title' => 'Fight Club',
+                'original_language' => 'ja',
+                'status' => 'Post Production',
+                'genres' => [],
+                'credits' => ['cast' => [], 'crew' => []],
+                'videos' => ['results' => []],
+            ], 200),
+        ]);
+
+        $this->get('/movie/550')
+            ->assertOk()
+            ->assertSee('Original language')
+            ->assertSee('Japanese')
+            ->assertSee('Coming soon');
+    }
+
+    public function test_a_series_shows_whether_it_is_still_running(): void
+    {
+        Http::fake([
+            '*/tv/1399*' => Http::response([
+                'id' => 1399,
+                'name' => 'Game of Thrones',
+                'original_language' => 'en',
+                'status' => 'Returning Series',
+                'genres' => [],
+                'created_by' => [],
+                'credits' => ['cast' => [], 'crew' => []],
+                'videos' => ['results' => []],
+            ], 200),
+        ]);
+
+        $this->get('/series/1399')
+            ->assertOk()
+            ->assertSee('Returning series')
+            ->assertSee('English');
+    }
+
     public function test_it_404s_for_a_non_numeric_id(): void
     {
         $this->get('/movie/not-a-number')->assertNotFound();

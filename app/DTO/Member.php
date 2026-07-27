@@ -20,6 +20,8 @@ use App\Support\ImageHelper;
 final class Member
 {
     public function __construct(
+        /** TMDB person id, so a card can link to this person's own page. */
+        public readonly int $id,
         public readonly string $name,
         /**
          * How this person is credited: the character played (cast) or the job done (crew),
@@ -38,6 +40,7 @@ final class Member
     public static function fromCast(array $data): self
     {
         return new self(
+            id: (int) ($data['id'] ?? 0),
             name: $data['name'] ?? '',
             role: $data['character'] ?? '',
             profilePath: $data['profile_path'] ?? null,
@@ -52,10 +55,19 @@ final class Member
     public static function fromCrew(array $data): self
     {
         return new self(
+            id: (int) ($data['id'] ?? 0),
             name: $data['name'] ?? '',
             role: $data['job'] ?? '',
             profilePath: $data['profile_path'] ?? null,
         );
+    }
+
+    /**
+     * Path to this person's own page.
+     */
+    public function personUrl(): string
+    {
+        return "/person/{$this->id}";
     }
 
     /**

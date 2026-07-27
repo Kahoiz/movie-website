@@ -187,4 +187,106 @@ class MediaDetailTest extends TestCase
         $this->assertSame('Actor 0', $detail->cast->first()->name);
         $this->assertSame('Actor 29', $detail->cast->last()->name);
     }
+
+    /**
+     * @param  array<string, mixed>  $extra
+     */
+    private function detailWith(array $extra, MediaType $type = MediaType::Movie): MediaDetail
+    {
+        return MediaDetail::fromArray(array_merge([
+            'id' => 550,
+            'title' => 'A Title',
+            'genres' => [],
+            'credits' => ['cast' => [], 'crew' => []],
+            'videos' => ['results' => []],
+        ], $extra), $type);
+    }
+
+    public function test_it_names_the_original_language(): void
+    {
+        // TMDB gives a bare ISO code; the page needs a word.
+        $this->assertSame('English', $this->detailWith(['original_language' => 'en'])->languageName());
+        $this->assertSame('Japanese', $this->detailWith(['original_language' => 'ja'])->languageName());
+    }
+
+    public function test_an_unrecognised_language_code_falls_back_to_the_code(): void
+    {
+        // TMDB occasionally uses codes outside the standard; showing "XX" beats showing nothing.
+        $this->assertSame('XX', $this->detailWith(['original_language' => 'xx'])->languageName());
+    }
+
+    public function test_the_language_is_null_when_tmdb_has_none(): void
+    {
+        $this->assertNull($this->detailWith([])->languageName());
+    }
+
+    public function test_it_humanises_the_release_status(): void
+    {
+        $this->assertSame('Released', $this->detailWith(['status' => 'Released'])->statusLabel());
+        $this->assertSame('Coming soon', $this->detailWith(['status' => 'Post Production'])->statusLabel());
+        $this->assertSame('In production', $this->detailWith(['status' => 'In Production'])->statusLabel());
+        $this->assertSame('Cancelled', $this->detailWith(['status' => 'Canceled'])->statusLabel());
+    }
+
+    public function test_it_humanises_series_specific_statuses(): void
+    {
+        $series = fn (string $status) => $this->detailWith(['status' => $status], MediaType::Tv)->statusLabel();
+
+        $this->assertSame('Returning series', $series('Returning Series'));
+        $this->assertSame('Ended', $series('Ended'));
+    }
+
+    public function test_a_future_release_date_beats_a_status_claiming_it_is_out(): void
+    {
+        // TMDB does not maintain `status` reliably for upcoming films — Spider-Man: Brand New Day
+        // was marked "Released" with a 2026 release date. The date is the fact, status is a claim.
+        $detail = $this->detailWith([
+            'status' => 'Released',
+            'release_date' => now()->addYear()->toDateString(),
+        ]);
+
+        $this->assertFalse($detail->isReleased());
+        $this->assertSame('Coming soon', $detail->statusLabel());
+    }
+
+    public function test_a_past_release_date_is_treated_as_released(): void
+    {
+        $detail = $this->detailWith([
+            'status' => 'Released',
+            'release_date' => '1999-10-15',
+        ]);
+
+        $this->assertTrue($detail->isReleased());
+        $this->assertSame('Released', $detail->statusLabel());
+    }
+
+    public function test_a_series_that_has_not_aired_yet_is_not_released(): void
+    {
+        $detail = $this->detailWith([
+            'status' => 'Returning Series',
+            'first_air_date' => now()->addMonths(6)->toDateString(),
+        ], MediaType::Tv);
+
+        $this->assertFalse($detail->isReleased());
+        $this->assertSame('Coming soon', $detail->statusLabel());
+    }
+
+    public function test_with_no_date_at_all_the_status_is_trusted(): void
+    {
+        // Nothing to check the claim against, so the claim stands.
+        $detail = $this->detailWith(['status' => 'Planned']);
+
+        $this->assertSame('Planned', $detail->statusLabel());
+    }
+
+    public function test_an_unknown_status_is_passed_through_rather_than_dropped(): void
+    {
+        // TMDB can add values; showing the raw one beats silently hiding the field.
+        $this->assertSame('Something New', $this->detailWith(['status' => 'Something New'])->statusLabel());
+    }
+
+    public function test_the_status_is_null_when_tmdb_has_none(): void
+    {
+        $this->assertNull($this->detailWith([])->statusLabel());
+    }
 }
