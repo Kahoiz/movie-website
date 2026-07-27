@@ -89,6 +89,22 @@ final class MediaDetail
     }
 
     /**
+     * Reduce this detail to the card shape used by the poster grids.
+     *
+     * The wishlist stores only a TMDB reference, so its rows are resolved through the detail
+     * endpoint — this hands the result back in the same shape every other grid renders.
+     */
+    public function toSummary(): MediaSummary
+    {
+        return new MediaSummary(
+            id: $this->id,
+            mediaType: $this->mediaType,
+            title: $this->title,
+            posterPath: $this->posterPath,
+        );
+    }
+
+    /**
      * Absolute poster URL, or null when the title has no cover image.
      */
     public function posterUrl(string $size = 'w500'): ?string

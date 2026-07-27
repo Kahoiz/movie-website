@@ -1,7 +1,6 @@
 <div class="mx-auto mt-8 max-w-md">
     <div class="rounded-3xl border border-white/10 bg-night-2/60 p-6 shadow-xl shadow-black/30 sm:p-8">
         <div class="text-center">
-            <span class="text-3xl">🥔</span>
             <h1 class="mt-2 font-display text-3xl font-bold">Welcome back</h1>
             <p class="mt-1 text-slate-400">Sign in to pick up your wishlist.</p>
         </div>
