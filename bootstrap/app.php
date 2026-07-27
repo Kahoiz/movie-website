@@ -24,6 +24,11 @@ return Application::configure(basePath: dirname(__DIR__))
             '172.16.0.0/12',
             '192.168.0.0/16',
         ]);
+
+        // Where the auth/guest middleware send people: guests hitting a protected page go to login,
+        // already-authenticated users hitting login/register go to the frontpage.
+        $middleware->redirectGuestsTo(fn () => route('login'));
+        $middleware->redirectUsersTo('/');
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
