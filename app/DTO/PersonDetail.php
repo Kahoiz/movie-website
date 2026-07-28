@@ -35,6 +35,7 @@ final class PersonDetail
      * @param  Collection<int, array{summary: MediaSummary, role: string}>  $acting  Parts they played.
      * @param  Collection<int, array{summary: MediaSummary, role: string}>  $crew  Jobs they did.
      * @param  Collection<int, array{summary: MediaSummary, role: string}>  $cameos  Guest spots and appearances as themselves.
+     * @param  Collection<int, array{summary: MediaSummary, role: string}>  $knownFor  The few titles that identify them, for the hero.
      */
     public function __construct(
         public readonly int $id,
@@ -49,6 +50,7 @@ final class PersonDetail
         public readonly Collection $acting,
         public readonly Collection $crew,
         public readonly Collection $cameos,
+        public readonly Collection $knownFor,
         /** Year of their earliest dated credit, or null when nothing they are on carries a date. */
         public readonly ?int $firstCreditYear,
         public readonly ?int $lastCreditYear,
@@ -72,19 +74,27 @@ final class PersonDetail
         // works here via ArrayAccess and reads as a mistake.
         [$cameos, $roles] = $cast->partition(fn (array $credit) => self::isCameo($credit))->all();
 
-        $years = self::creditYears($cast->merge($crew));
+        $birthday = self::date($data['birthday'] ?? null);
+        $years = self::creditYears($cast->merge($crew), $birthday?->year);
 
         return new self(
             id: (int) ($data['id'] ?? 0),
             name: $data['name'] ?? '',
             profilePath: $data['profile_path'] ?? null,
             knownForDepartment: $data['known_for_department'] ?? null,
-            birthday: self::date($data['birthday'] ?? null),
+            birthday: $birthday,
             deathday: self::date($data['deathday'] ?? null),
             placeOfBirth: $data['place_of_birth'] ?? null,
             acting: self::toCredits($roles, 'character'),
             crew: self::toCredits($crew, 'job'),
             cameos: self::toCredits($cameos, 'character'),
+            knownFor: self::knownForFrom(
+                // Same preference as the backdrop: a director is identified by what they directed,
+                // not by a bit part. Cameos are last and only ever fill a gap.
+                ($data['known_for_department'] ?? null) === 'Acting'
+                    ? [[$roles, 'character'], [$crew, 'job'], [$cameos, 'character']]
+                    : [[$crew, 'job'], [$roles, 'character'], [$cameos, 'character']],
+            ),
             firstCreditYear: $years[0],
             lastCreditYear: $years[1],
             backdropPath: self::backdropFrom(
@@ -103,6 +113,32 @@ final class PersonDetail
     public function backdropUrl(string $size = 'w1280'): ?string
     {
         return ImageHelper::url($this->backdropPath, $size);
+    }
+
+    /**
+     * The filmography as ordered sections, leading with the work they are actually known for.
+     *
+     * The first section that has anything in it is the primary one and gets the page's full-size
+     * treatment; the rest are rendered smaller. Picked by content rather than by position so a
+     * director with no acting credits at all doesn't end up with every section demoted.
+     *
+     * @return Collection<int, array{title: string, key: string, credits: Collection<int, array{summary: MediaSummary, role: string}>, primary: bool}>
+     */
+    public function filmography(): Collection
+    {
+        $acting = ['title' => 'Acting', 'key' => 'acting', 'credits' => $this->acting];
+        $crew = ['title' => 'Crew', 'key' => 'crew', 'credits' => $this->crew];
+
+        $sections = collect($this->knownForDepartment === 'Acting' ? [$acting, $crew] : [$crew, $acting])
+            // Cameos are always last and never lead: they are the noise bucket, and a page headed by
+            // walk-ons misrepresents the person.
+            ->push(['title' => 'Cameos & guest spots', 'key' => 'cameo', 'credits' => $this->cameos]);
+
+        $primaryKey = $sections->first(fn (array $section) => $section['credits']->isNotEmpty())['key'] ?? null;
+
+        return $sections
+            ->map(fn (array $section) => [...$section, 'primary' => $section['key'] === $primaryKey])
+            ->values();
     }
 
     /**
@@ -210,16 +246,21 @@ final class PersonDetail
      * Movies date from release_date and series from first_air_date; anything undated is ignored
      * rather than treated as year zero.
      *
+     * Credits dated before the person was born are dropped: compilations and archive-footage
+     * documentaries are dated to the material they reuse, so without this Brad Pitt (born 1963)
+     * reads "Active 1953–2027" — a career that started a decade before he existed.
+     *
      * @param  Collection<int, array<string, mixed>>  $credits
+     * @param  int|null  $birthYear  Null when TMDB has no birthday, in which case nothing is dropped.
      * @return array{0: int|null, 1: int|null}
      */
-    private static function creditYears(Collection $credits): array
+    private static function creditYears(Collection $credits, ?int $birthYear = null): array
     {
         $years = $credits
             ->map(fn (array $credit) => substr((string) ($credit['release_date'] ?? $credit['first_air_date'] ?? ''), 0, 4))
             ->filter(fn (string $year) => $year !== '')
             ->map(fn (string $year) => (int) $year)
-            ->filter(fn (int $year) => $year > 0);
+            ->filter(fn (int $year) => $year > 0 && ($birthYear === null || $year >= $birthYear));
 
         return $years->isEmpty() ? [null, null] : [(int) $years->min(), (int) $years->max()];
     }
@@ -267,18 +308,73 @@ final class PersonDetail
     {
         return $credits
             ->sortByDesc(fn (array $credit) => (float) ($credit['popularity'] ?? 0))
-            ->map(function (array $credit) use ($roleKey) {
-                // Combined credits mix movies and series, so each row carries its own media type.
-                $mediaType = MediaType::tryFrom($credit['media_type'] ?? '');
-
-                return $mediaType === null ? null : [
-                    'summary' => MediaSummary::fromArray($credit, $mediaType),
-                    'role' => (string) ($credit[$roleKey] ?? ''),
-                ];
-            })
+            ->map(fn (array $credit) => self::toCredit($credit, $roleKey))
             ->filter()
             ->unique(fn (array $credit) => $credit['summary']->mediaType->value.':'.$credit['summary']->id)
             ->values();
+    }
+
+    /**
+     * How far down the billing a cast credit can be and still count as one of their defining roles.
+     *
+     * Leads sit at 0–1 and a large ensemble can bill a real part around 8, so this sits just past
+     * that. Brad Pitt's one-second turn in Deadpool 2 is billed 20th.
+     */
+    private const KNOWN_FOR_MAX_BILLING = 10;
+
+    /**
+     * The few titles to show beside their photo — the ones that make a visitor say "oh, them".
+     *
+     * Two signals, because neither is sufficient alone and both describe the *title* rather than the
+     * part played in it:
+     *
+     * - Billing position decides what qualifies. It is the only thing in combined_credits that says
+     *   how big the part was, and without it a walk-on in a blockbuster ranks above a lead role.
+     * - Vote count then orders what's left. Deliberately not popularity, which the filmography below
+     *   uses: popularity is attention right now, so a four-episode stint on a long-running soap
+     *   outranked Fight Club. Vote count is how many people have seen a title across its whole life,
+     *   which is much closer to what "best known for" means.
+     *
+     * Crew credits carry no billing, so they are only ever ordered, never filtered — a producer is
+     * not billed at all, and dropping them would empty a director's hero.
+     *
+     * Only credits with a poster qualify — a row of emoji fallbacks recognises nobody.
+     *
+     * @param  array<int, array{0: Collection<int, array<string, mixed>>, 1: string}>  $sets  [credits, role key] in order of preference.
+     * @return Collection<int, array{summary: MediaSummary, role: string}>
+     */
+    private static function knownForFrom(array $sets, int $limit = 6): Collection
+    {
+        return collect($sets)
+            ->flatMap(fn (array $set) => $set[0]
+                ->filter(fn (array $credit) => ! empty($credit['poster_path']))
+                ->filter(fn (array $credit) => ! isset($credit['order'])
+                    || (int) $credit['order'] <= self::KNOWN_FOR_MAX_BILLING)
+                ->sortByDesc(fn (array $credit) => (int) ($credit['vote_count'] ?? 0))
+                ->map(fn (array $credit) => self::toCredit($credit, $set[1]))
+                ->filter()
+                ->values())
+            ->unique(fn (array $credit) => $credit['summary']->mediaType->value.':'.$credit['summary']->id)
+            ->take($limit)
+            ->values();
+    }
+
+    /**
+     * One TMDB credit row as a card, or null when it isn't a media type this site can link to.
+     *
+     * @param  array<string, mixed>  $credit
+     * @param  string  $roleKey  Where the role lives: "character" for cast, "job" for crew.
+     * @return array{summary: MediaSummary, role: string}|null
+     */
+    private static function toCredit(array $credit, string $roleKey): ?array
+    {
+        // Combined credits mix movies and series, so each row carries its own media type.
+        $mediaType = MediaType::tryFrom($credit['media_type'] ?? '');
+
+        return $mediaType === null ? null : [
+            'summary' => MediaSummary::fromArray($credit, $mediaType),
+            'role' => (string) ($credit[$roleKey] ?? ''),
+        ];
     }
 
     /**

@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Livewire\PersonShow;
 use Illuminate\Support\Facades\Http;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 class PersonPageTest extends TestCase
@@ -41,6 +43,126 @@ class PersonPageTest extends TestCase
             ->assertSee('Fight Club')
             ->assertSee('Game of Thrones')
             ->assertSee('Se7en');
+    }
+
+    public function test_the_browser_tab_carries_their_name(): void
+    {
+        $this->fakePerson();
+
+        $this->get('/person/287')
+            ->assertOk()
+            ->assertSee('<title>Brad Pitt — CouchPotato</title>', escape: false);
+    }
+
+    public function test_the_hero_shows_what_they_are_known_for(): void
+    {
+        $this->fakePerson();
+
+        $this->get('/person/287')
+            ->assertOk()
+            ->assertSee('Known for');
+    }
+
+    /**
+     * A person with more acting credits than the primary grid shows at once.
+     */
+    private function fakeProlificPerson(int $credits = 30): void
+    {
+        $cast = [];
+
+        foreach (range(1, $credits) as $id) {
+            $cast[] = ['id' => $id, 'title' => "Film {$id}", 'media_type' => 'movie', 'character' => 'A', 'poster_path' => "/{$id}.jpg", 'popularity' => $credits - $id];
+        }
+
+        Http::fake([
+            '*/person/287*' => Http::response([
+                'id' => 287,
+                'name' => 'Brad Pitt',
+                'known_for_department' => 'Acting',
+                'combined_credits' => ['cast' => $cast, 'crew' => []],
+            ], 200),
+        ]);
+    }
+
+    public function test_an_unknown_person_explains_the_redirect(): void
+    {
+        Http::fake(['*/person/99999999*' => Http::response([], 404)]);
+
+        $this->get('/person/99999999')
+            ->assertRedirect('/')
+            ->assertSessionHas('toast', "We couldn't find that person.");
+    }
+
+    public function test_a_capped_section_offers_to_show_the_rest(): void
+    {
+        $this->fakeProlificPerson();
+
+        $this->get('/person/287')
+            ->assertOk()
+            ->assertSee('Showing the 24 most popular of 30.')
+            ->assertSee('Show all 30')
+            ->assertDontSee('Film 30');
+    }
+
+    public function test_showing_all_reveals_the_remaining_credits(): void
+    {
+        $this->fakeProlificPerson();
+
+        Livewire::test(PersonShow::class, ['id' => 287])
+            ->assertDontSee('Film 30')
+            ->call('toggleSection', 'acting')
+            ->assertSet('expanded', ['acting'])
+            ->assertSee('Film 30')
+            ->assertSee('Show fewer')
+            ->assertDontSee('Showing the 24 most popular');
+    }
+
+    public function test_an_expanded_section_can_be_collapsed_again(): void
+    {
+        $this->fakeProlificPerson();
+
+        Livewire::test(PersonShow::class, ['id' => 287])
+            ->call('toggleSection', 'acting')
+            ->call('toggleSection', 'acting')
+            ->assertSet('expanded', [])
+            ->assertDontSee('Film 30');
+    }
+
+    public function test_sections_expand_independently(): void
+    {
+        $this->fakeProlificPerson();
+
+        Livewire::test(PersonShow::class, ['id' => 287])
+            ->call('toggleSection', 'acting')
+            ->call('toggleSection', 'cameo')
+            ->assertSet('expanded', ['acting', 'cameo']);
+    }
+
+    public function test_no_button_appears_when_everything_already_fits(): void
+    {
+        $this->fakePerson();
+
+        $this->get('/person/287')
+            ->assertOk()
+            ->assertDontSee('Show all')
+            ->assertDontSee('Showing the');
+    }
+
+    public function test_someone_with_no_credits_gets_the_empty_state(): void
+    {
+        Http::fake([
+            '*/person/999*' => Http::response([
+                'id' => 999,
+                'name' => 'Nobody Atall',
+                'known_for_department' => 'Acting',
+                'combined_credits' => ['cast' => [], 'crew' => []],
+            ], 200),
+        ]);
+
+        $this->get('/person/999')
+            ->assertOk()
+            ->assertSee('No credits listed')
+            ->assertSee('Back to browsing');
     }
 
     public function test_it_shows_their_age_and_birth_country(): void

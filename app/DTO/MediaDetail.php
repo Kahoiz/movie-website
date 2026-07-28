@@ -6,12 +6,13 @@ use App\Enums\MediaType;
 use App\Support\ImageHelper;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 
 /**
  * The full detail view of a single movie or series, as shown on its detail page.
  *
- * Built from a TMDB detail response with credits and videos appended
- * (append_to_response=credits,videos). Movies and series expose slightly different fields — title vs
+ * Built from a TMDB detail response with credits, videos and recommendations appended
+ * (append_to_response=credits,videos,recommendations). Movies and series expose slightly different fields — title vs
  * name, release_date vs first_air_date, crew "Director" vs top-level created_by — which is
  * normalised here so the view can render either the same way.
  */
@@ -34,11 +35,21 @@ final class MediaDetail
     ];
 
     /**
+     * How many people to show per crew job.
+     *
+     * Series credits rarely carry a Director or Writer at the top level, so the list falls straight
+     * through to producers: Game of Thrones filled the whole carousel with nine of them. Capping per
+     * job keeps the variety that makes the row worth looking at.
+     */
+    private const MAX_PER_CREW_JOB = 2;
+
+    /**
      * @param  Collection<int, string>  $genres  Genre names (e.g. "Action", "Drama").
      * @param  Collection<int, Member>  $crew  Key crew (director, writers, producers…).
      * @param  Collection<int, Member>  $cast  The full billed cast.
      * @param  Collection<int, string>  $directors  Director names (movies) or creator names (series).
      * @param  string|null  $trailerKey  YouTube key of the trailer, or null when none is available.
+     * @param  Collection<int, MediaSummary>  $recommendations  What to watch next.
      */
     public function __construct(
         public readonly int $id,
@@ -71,6 +82,13 @@ final class MediaDetail
          * a title is out — see {@see self::isReleased()}.
          */
         public readonly ?Carbon $releaseDate,
+        /** Movie length in minutes. Null for series, and for movies TMDB has no runtime for. */
+        public readonly ?int $runtime,
+        /** Series only: how many seasons and episodes exist. Null for movies. */
+        public readonly ?int $numberOfSeasons,
+        public readonly ?int $numberOfEpisodes,
+        /** Titles TMDB suggests for someone who liked this one. Possibly empty. */
+        public readonly Collection $recommendations,
     ) {}
 
     /**
@@ -104,7 +122,79 @@ final class MediaDetail
             originalLanguage: $data['original_language'] ?? null,
             status: $data['status'] ?? null,
             releaseDate: self::dateFrom($data[$isSeries ? 'first_air_date' : 'release_date'] ?? null),
+            runtime: $isSeries ? null : self::positiveInt($data['runtime'] ?? null),
+            numberOfSeasons: $isSeries ? self::positiveInt($data['number_of_seasons'] ?? null) : null,
+            numberOfEpisodes: $isSeries ? self::positiveInt($data['number_of_episodes'] ?? null) : null,
+            recommendations: collect($data['recommendations']['results'] ?? [])
+                ->map(fn (array $item) => MediaSummary::fromArray(
+                    $item,
+                    // Recommendations for a movie are movies and for a series are series, but the
+                    // rows sometimes carry their own type — trust that when it is there.
+                    MediaType::tryFrom($item['media_type'] ?? '') ?? $mediaType,
+                ))
+                // A "More like this" row of emoji placeholders sells nothing.
+                ->filter(fn (MediaSummary $item) => $item->posterUrl() !== null)
+                ->values(),
         );
+    }
+
+    /**
+     * How long the thing is, as short display facts.
+     *
+     * A movie is one fact ("2h 19m"); a series is two, because "8 seasons" and "73 episodes" answer
+     * different questions — how big a commitment, and how much is there. TMDB leaves these out often
+     * enough that every one of them has to be optional.
+     *
+     * @return Collection<int, string>
+     */
+    public function lengthFacts(): Collection
+    {
+        /** @var array<int, string|null> $facts */
+        $facts = $this->mediaType === MediaType::Tv
+            ? [
+                $this->numberOfSeasons === null ? null : $this->numberOfSeasons.' '.Str::plural('season', $this->numberOfSeasons),
+                $this->numberOfEpisodes === null ? null : $this->numberOfEpisodes.' '.Str::plural('episode', $this->numberOfEpisodes),
+            ]
+            : [$this->runtime === null ? null : self::runtimeLabel($this->runtime)];
+
+        /** @var Collection<int, string> */
+        return collect(array_values(array_filter($facts)));
+    }
+
+    /**
+     * Whether the production status is worth the space it takes.
+     *
+     * "Released" on a film from 1999 tells a visitor nothing they can't see from the year beside the
+     * title. A series' status still carries information once it is out — whether it is still running,
+     * has finished, or was cancelled — so that always shows.
+     */
+    public function showsStatus(): bool
+    {
+        return $this->statusLabel() !== null
+            && ($this->mediaType === MediaType::Tv || ! $this->isReleased());
+    }
+
+    /**
+     * Minutes as "2h 19m", dropping either half when it is zero.
+     */
+    private static function runtimeLabel(int $minutes): string
+    {
+        $hours = intdiv($minutes, 60);
+        $rest = $minutes % 60;
+
+        return match (true) {
+            $hours === 0 => "{$rest}m",
+            $rest === 0 => "{$hours}h",
+            default => "{$hours}h {$rest}m",
+        };
+    }
+
+    /**
+     * TMDB sends 0 and null interchangeably for "no value", and a runtime of zero is not a fact.
+     */
+    private static function positiveInt(mixed $value): ?int
+    {
+        return is_numeric($value) && (int) $value > 0 ? (int) $value : null;
     }
 
     /**
@@ -316,6 +406,12 @@ final class MediaDetail
             ->filter(fn (array $member) => in_array($member['job'] ?? '', self::KEY_CREW_JOBS, true))
             ->sortBy(fn (array $member) => array_search($member['job'], self::KEY_CREW_JOBS, true))
             ->unique(fn (array $member) => $member['name'] ?? '')
+            // Grouping preserves the order each job first appeared, and the sort above put those in
+            // priority order, so flattening returns the same sequence with each job trimmed.
+            // The filter above guarantees a job, so there is nothing to fall back to here.
+            ->groupBy(fn (array $member) => (string) $member['job'])
+            ->map(fn (Collection $members) => $members->take(self::MAX_PER_CREW_JOB))
+            ->flatten(1)
             ->map(fn (array $member) => Member::fromCrew($member))
             ->values();
     }

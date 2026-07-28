@@ -4,6 +4,7 @@ namespace Tests\Unit;
 
 use App\DTO\PersonDetail;
 use App\Enums\MediaType;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class PersonDetailTest extends TestCase
@@ -434,5 +435,282 @@ class PersonDetailTest extends TestCase
         ]));
 
         $this->assertCount(0, $person->acting);
+    }
+
+    public function test_the_active_span_runs_from_the_first_credit_to_the_last(): void
+    {
+        $person = PersonDetail::fromArray($this->payload([
+            'combined_credits' => [
+                'cast' => [
+                    ['id' => 1, 'title' => 'Early', 'media_type' => 'movie', 'character' => 'A', 'release_date' => '1987-05-01', 'popularity' => 5],
+                    ['id' => 2, 'title' => 'Late', 'media_type' => 'movie', 'character' => 'B', 'release_date' => '2025-01-01', 'popularity' => 5],
+                ],
+                'crew' => [],
+            ],
+        ]));
+
+        $this->assertSame('1987–2025', $person->activeYears());
+    }
+
+    public function test_a_credit_dated_before_they_were_born_does_not_start_their_career(): void
+    {
+        // Archive-footage documentaries and compilations are dated to the material they reuse, so
+        // without a floor Brad Pitt (born 1963) reads "Active 1953–2025".
+        $person = PersonDetail::fromArray($this->payload([
+            'combined_credits' => [
+                'cast' => [
+                    ['id' => 1, 'title' => 'Old Footage', 'media_type' => 'movie', 'character' => 'Self', 'release_date' => '1953-01-01', 'popularity' => 5],
+                    ['id' => 2, 'title' => 'Real Debut', 'media_type' => 'movie', 'character' => 'A', 'release_date' => '1987-05-01', 'popularity' => 5],
+                    ['id' => 3, 'title' => 'Recent', 'media_type' => 'movie', 'character' => 'B', 'release_date' => '2025-01-01', 'popularity' => 5],
+                ],
+                'crew' => [],
+            ],
+        ]));
+
+        $this->assertSame('1987–2025', $person->activeYears());
+    }
+
+    public function test_nothing_is_dropped_when_the_birthday_is_unknown(): void
+    {
+        $person = PersonDetail::fromArray($this->payload([
+            'birthday' => null,
+            'combined_credits' => [
+                'cast' => [
+                    ['id' => 1, 'title' => 'Old', 'media_type' => 'movie', 'character' => 'A', 'release_date' => '1953-01-01', 'popularity' => 5],
+                    ['id' => 2, 'title' => 'New', 'media_type' => 'movie', 'character' => 'B', 'release_date' => '2025-01-01', 'popularity' => 5],
+                ],
+                'crew' => [],
+            ],
+        ]));
+
+        $this->assertSame('1953–2025', $person->activeYears());
+    }
+
+    public function test_known_for_leads_with_what_they_are_known_for(): void
+    {
+        // An actor who also produced: the acting credit leads even though the crew one is more
+        // widely seen, because that is what the visitor recognises them for.
+        $person = PersonDetail::fromArray($this->payload([
+            'known_for_department' => 'Acting',
+            'combined_credits' => [
+                'cast' => [['id' => 1, 'title' => 'Their Role', 'media_type' => 'movie', 'character' => 'A', 'poster_path' => '/a.jpg', 'vote_count' => 10]],
+                'crew' => [['id' => 2, 'title' => 'They Produced', 'media_type' => 'movie', 'job' => 'Producer', 'poster_path' => '/b.jpg', 'vote_count' => 9999]],
+            ],
+        ]));
+
+        $this->assertSame('Their Role', $person->knownFor->first()['summary']->title);
+    }
+
+    public function test_a_directors_known_for_leads_with_their_crew_work(): void
+    {
+        $person = PersonDetail::fromArray($this->payload([
+            'known_for_department' => 'Directing',
+            'combined_credits' => [
+                'cast' => [['id' => 1, 'title' => 'Bit Part', 'media_type' => 'movie', 'character' => 'A', 'poster_path' => '/a.jpg', 'vote_count' => 9999]],
+                'crew' => [['id' => 2, 'title' => 'They Directed', 'media_type' => 'movie', 'job' => 'Director', 'poster_path' => '/b.jpg', 'vote_count' => 10]],
+            ],
+        ]));
+
+        $this->assertSame('They Directed', $person->knownFor->first()['summary']->title);
+    }
+
+    public function test_known_for_ranks_by_how_widely_seen_a_title_is_not_by_popularity(): void
+    {
+        // The real case this exists for: a four-episode stint on a currently-trending soap outranked
+        // Fight Club on Brad Pitt's page, because popularity measures the title's buzz right now.
+        $person = PersonDetail::fromArray($this->payload([
+            'combined_credits' => [
+                'cast' => [
+                    ['id' => 1, 'name' => 'Trending Soap', 'media_type' => 'tv', 'character' => 'A', 'poster_path' => '/a.jpg', 'popularity' => 500, 'vote_count' => 40, 'episode_count' => 4],
+                    ['id' => 2, 'title' => 'The Famous One', 'media_type' => 'movie', 'character' => 'B', 'poster_path' => '/b.jpg', 'popularity' => 20, 'vote_count' => 28000],
+                ],
+                'crew' => [],
+            ],
+        ]));
+
+        $this->assertSame('The Famous One', $person->knownFor->first()['summary']->title);
+
+        // The filmography itself still leads with the trending title — the two orderings differ on
+        // purpose, so the hero isn't the first row of the grid over again.
+        $this->assertSame('Trending Soap', $person->acting->first()['summary']->title);
+    }
+
+    public function test_known_for_skips_credits_with_no_poster(): void
+    {
+        // A row of emoji fallbacks recognises nobody.
+        $person = PersonDetail::fromArray($this->payload([
+            'combined_credits' => [
+                'cast' => [
+                    ['id' => 1, 'title' => 'No Artwork', 'media_type' => 'movie', 'character' => 'A', 'vote_count' => 9999],
+                    ['id' => 2, 'title' => 'Has Artwork', 'media_type' => 'movie', 'character' => 'B', 'poster_path' => '/b.jpg', 'vote_count' => 10],
+                ],
+                'crew' => [],
+            ],
+        ]));
+
+        $titles = $person->knownFor->map(fn (array $credit) => $credit['summary']->title);
+
+        $this->assertSame(['Has Artwork'], $titles->all());
+    }
+
+    public function test_known_for_is_capped(): void
+    {
+        $cast = [];
+
+        foreach (range(1, 12) as $id) {
+            $cast[] = ['id' => $id, 'title' => "Film {$id}", 'media_type' => 'movie', 'character' => 'A', 'poster_path' => "/{$id}.jpg", 'vote_count' => 100 - $id, 'order' => 0];
+        }
+
+        $person = PersonDetail::fromArray($this->payload([
+            'combined_credits' => ['cast' => $cast, 'crew' => []],
+        ]));
+
+        $this->assertCount(6, $person->knownFor);
+        $this->assertSame('Film 1', $person->knownFor->first()['summary']->title);
+    }
+
+    public function test_a_walk_on_in_a_blockbuster_is_not_what_they_are_known_for(): void
+    {
+        // Brad Pitt's one-second turn in Deadpool 2 is billed 20th but the film has ~19k votes, so
+        // on votes alone it outranked roles he actually carried. Billing is the only thing in
+        // combined_credits that says how big the part was.
+        $person = PersonDetail::fromArray($this->payload([
+            'combined_credits' => [
+                'cast' => [
+                    ['id' => 1, 'title' => 'Blockbuster Cameo', 'media_type' => 'movie', 'character' => 'Vanisher', 'poster_path' => '/a.jpg', 'vote_count' => 19401, 'order' => 20],
+                    ['id' => 2, 'title' => 'Their Lead Role', 'media_type' => 'movie', 'character' => 'A', 'poster_path' => '/b.jpg', 'vote_count' => 500, 'order' => 0],
+                ],
+                'crew' => [],
+            ],
+        ]));
+
+        $titles = $person->knownFor->map(fn (array $credit) => $credit['summary']->title);
+
+        $this->assertSame(['Their Lead Role'], $titles->all());
+    }
+
+    public function test_a_supporting_role_still_counts(): void
+    {
+        // The cut is past where a large ensemble bills a real part, not at the top two.
+        $person = PersonDetail::fromArray($this->payload([
+            'combined_credits' => [
+                'cast' => [['id' => 1, 'title' => 'Ensemble Film', 'media_type' => 'movie', 'character' => 'A', 'poster_path' => '/a.jpg', 'vote_count' => 500, 'order' => 8]],
+                'crew' => [],
+            ],
+        ]));
+
+        $this->assertCount(1, $person->knownFor);
+    }
+
+    public function test_crew_credits_are_never_dropped_for_billing(): void
+    {
+        // A producer isn't billed at all, so applying the cast rule would empty a director's hero.
+        $person = PersonDetail::fromArray($this->payload([
+            'known_for_department' => 'Directing',
+            'combined_credits' => [
+                'cast' => [],
+                'crew' => [['id' => 1, 'title' => 'They Directed', 'media_type' => 'movie', 'job' => 'Director', 'poster_path' => '/a.jpg', 'vote_count' => 500]],
+            ],
+        ]));
+
+        $this->assertCount(1, $person->knownFor);
+    }
+
+    public function test_a_title_they_both_acted_in_and_crewed_on_appears_once(): void
+    {
+        $person = PersonDetail::fromArray($this->payload([
+            'combined_credits' => [
+                'cast' => [['id' => 7, 'title' => 'Both Jobs', 'media_type' => 'movie', 'character' => 'A', 'poster_path' => '/a.jpg', 'vote_count' => 500]],
+                'crew' => [['id' => 7, 'title' => 'Both Jobs', 'media_type' => 'movie', 'job' => 'Producer', 'poster_path' => '/a.jpg', 'vote_count' => 500]],
+            ],
+        ]));
+
+        $this->assertCount(1, $person->knownFor);
+    }
+
+    public function test_known_for_is_empty_when_they_have_no_credits(): void
+    {
+        $this->assertTrue(PersonDetail::fromArray($this->payload())->knownFor->isEmpty());
+    }
+
+    /**
+     * @return array<int, array{0: string, 1: string}>
+     */
+    public static function departmentProvider(): array
+    {
+        return [
+            'an actor leads with their roles' => ['Acting', 'acting'],
+            'a director leads with what they directed' => ['Directing', 'crew'],
+            'a writer leads with their crew work' => ['Writing', 'crew'],
+            'an unknown department leads with crew' => ['Sound', 'crew'],
+        ];
+    }
+
+    #[DataProvider('departmentProvider')]
+    public function test_the_filmography_leads_with_what_they_are_known_for(string $department, string $expected): void
+    {
+        $person = PersonDetail::fromArray($this->payload([
+            'known_for_department' => $department,
+            'combined_credits' => [
+                'cast' => [['id' => 1, 'title' => 'A Role', 'media_type' => 'movie', 'character' => 'A', 'popularity' => 5]],
+                'crew' => [['id' => 2, 'title' => 'A Job', 'media_type' => 'movie', 'job' => 'Director', 'popularity' => 5]],
+            ],
+        ]));
+
+        $sections = $person->filmography();
+
+        $this->assertSame($expected, $sections->first()['key']);
+        $this->assertTrue($sections->first()['primary']);
+    }
+
+    public function test_only_the_leading_section_is_primary(): void
+    {
+        $person = PersonDetail::fromArray($this->payload([
+            'combined_credits' => [
+                'cast' => [['id' => 1, 'title' => 'A Role', 'media_type' => 'movie', 'character' => 'A', 'popularity' => 5]],
+                'crew' => [['id' => 2, 'title' => 'A Job', 'media_type' => 'movie', 'job' => 'Producer', 'popularity' => 5]],
+            ],
+        ]));
+
+        $primary = $person->filmography()->filter(fn (array $section) => $section['primary']);
+
+        $this->assertCount(1, $primary);
+        $this->assertSame('acting', $primary->first()['key']);
+    }
+
+    public function test_cameos_are_always_last(): void
+    {
+        $person = PersonDetail::fromArray($this->payload([
+            'known_for_department' => 'Directing',
+            'combined_credits' => ['cast' => [], 'crew' => []],
+        ]));
+
+        $this->assertSame('cameo', $person->filmography()->last()['key']);
+    }
+
+    public function test_an_empty_leading_section_does_not_demote_everything(): void
+    {
+        // A director with no acting credits at all: crew still leads, and picking the primary by
+        // position rather than by content would have left the whole page rendered small.
+        $person = PersonDetail::fromArray($this->payload([
+            'known_for_department' => 'Acting',
+            'combined_credits' => [
+                'cast' => [],
+                'crew' => [['id' => 2, 'title' => 'A Job', 'media_type' => 'movie', 'job' => 'Director', 'popularity' => 5]],
+            ],
+        ]));
+
+        $primary = $person->filmography()->filter(fn (array $section) => $section['primary']);
+
+        $this->assertCount(1, $primary);
+        $this->assertSame('crew', $primary->first()['key']);
+    }
+
+    public function test_nothing_is_primary_when_they_have_no_credits_at_all(): void
+    {
+        $sections = PersonDetail::fromArray($this->payload())->filmography();
+
+        $this->assertCount(3, $sections);
+        $this->assertEmpty($sections->filter(fn (array $section) => $section['primary']));
     }
 }

@@ -75,6 +75,10 @@
         {{ $slot }}
     </main>
 
+    {{-- Explains a redirect the visitor didn't ask for. Lives in the layout because the page that
+         sent them here is not the page that shows it. --}}
+    <x-flash-toast />
+
     {{-- Footer with the attribution TMDB's terms require --}}
     <footer class="mt-16 border-t border-white/10">
         <div class="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-8 text-sm text-slate-400 sm:flex-row sm:items-center sm:justify-between sm:px-6">

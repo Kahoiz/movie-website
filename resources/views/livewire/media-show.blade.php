@@ -11,7 +11,8 @@
          sitting on a flat black page with nothing behind them. --}}
     @if ($detail->backdropUrl())
         <div aria-hidden="true" class="pointer-events-none fixed inset-0 -z-10 bg-night">
-            <img src="{{ $detail->backdropUrl() }}" alt=""
+            {{-- Intrinsic size of TMDB's w1280 backdrop. --}}
+            <img src="{{ $detail->backdropUrl() }}" alt="" width="1280" height="720"
                  class="h-[80vh] w-full object-cover object-top">
             <div class="absolute inset-x-0 top-0 h-[80vh] bg-linear-to-b from-night/50 via-night/80 to-night"></div>
         </div>
@@ -32,6 +33,7 @@
                 <div class="aspect-[2/3] overflow-hidden rounded-2xl bg-night-3 shadow-2xl shadow-black/60 ring-1 ring-white/10">
                     @if ($detail->posterUrl())
                         <img src="{{ $detail->posterUrl('w500') }}" alt="{{ $detail->title }} poster"
+                             width="500" height="750"
                              class="h-full w-full object-cover">
                     @else
                         <div class="flex h-full w-full items-center justify-center bg-linear-to-br from-night-2 to-night-3">
@@ -56,9 +58,10 @@
                         </span>
                     @endif
 
-                    {{-- Production status. Anything still unreleased is highlighted; everything
-                         already out sits quiet, since that's the answer for most titles. --}}
-                    @if ($detail->statusLabel())
+                    {{-- Production status, but only when it says something — see showsStatus().
+                         Anything still unreleased is highlighted; a series that is already out sits
+                         quiet, since "Ended" is information but not news. --}}
+                    @if ($detail->showsStatus())
                         {{-- Branches on isReleased(), not the raw status: TMDB marks upcoming films
                              "Released", so reading the status directly would give a title that is a
                              year away the same muted styling as one already out. --}}
@@ -78,6 +81,20 @@
                         <span class="font-sans text-2xl font-medium text-slate-400 sm:text-3xl">({{ $detail->year }})</span>
                     @endif
                 </h1>
+
+                {{-- How long it is. A movie answers "have I got time for this tonight?"; a series
+                     answers "how much am I signing up for?" — which is why the counts are separate
+                     facts rather than one string. --}}
+                @if ($detail->lengthFacts()->isNotEmpty())
+                    <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-400">
+                        @foreach ($detail->lengthFacts() as $fact)
+                            @if (! $loop->first)
+                                <span aria-hidden="true" class="text-slate-600">·</span>
+                            @endif
+                            <span>{{ $fact }}</span>
+                        @endforeach
+                    </div>
+                @endif
 
                 {{-- Genre chips --}}
                 @if ($detail->genres->isNotEmpty())
@@ -137,14 +154,30 @@
         </div>
     </section>
 
-    {{-- Crew (director, writers, producers…) shown above the cast --}}
+    {{-- Cast first: it is what people open a title page for, and cast photos are nearly always
+         present where crew ones often aren't — leading with crew put a row of placeholder
+         clapperboards at the top of the page and pushed the recognisable faces below the fold. --}}
+    @if ($detail->cast->isNotEmpty())
+        <x-member-carousel title="Cast" :members="$detail->cast" placeholder="🎭" key-prefix="cast" />
+    @endif
+
+    {{-- Crew (director, writers, producers…) --}}
     @if ($detail->crew->isNotEmpty())
         <x-member-carousel title="Crew" :members="$detail->crew" placeholder="🎬" key-prefix="crew" />
     @endif
 
-    {{-- Cast --}}
-    @if ($detail->cast->isNotEmpty())
-        <x-member-carousel title="Cast" :members="$detail->cast" placeholder="🎭" key-prefix="cast" />
+    {{-- Somewhere to go next. Without this the page simply stopped, which on a site for finding
+         something to watch is the worst place to leave someone. --}}
+    @if ($detail->recommendations->isNotEmpty())
+        <section class="mt-12" aria-labelledby="recommendations-heading">
+            <h2 id="recommendations-heading" class="font-display text-2xl font-semibold sm:text-3xl">
+                More like this
+            </h2>
+
+            <div class="mt-5">
+                <x-media-carousel :items="$detail->recommendations->take(14)" key-prefix="rec" />
+            </div>
+        </section>
     @endif
 
     {{-- Trailer modal: opened by the hero "Watch trailer" button. The iframe is only mounted while
@@ -159,8 +192,13 @@
             <div x-show="trailerOpen" x-transition.opacity x-on:click="trailerOpen = false"
                  class="absolute inset-0 bg-black/85"></div>
 
-            {{-- Dialog --}}
+            {{-- Dialog proper. x-trap (Alpine's focus plugin, bundled with Livewire) moves focus
+                 inside on open, keeps Tab within the dialog, and puts focus back on the button that
+                 opened it when it closes. `.noscroll` locks the page behind so the backdrop doesn't
+                 scroll under the video. Escape is handled separately, on the wrapper above. --}}
             <div x-show="trailerOpen"
+                 x-trap.noscroll="trailerOpen"
+                 role="dialog" aria-modal="true" aria-label="{{ $detail->title }} trailer"
                  x-transition:enter="transition duration-200 ease-out"
                  x-transition:enter-start="scale-95 opacity-0"
                  x-transition:enter-end="scale-100 opacity-100"
