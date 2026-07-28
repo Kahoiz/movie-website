@@ -41,7 +41,9 @@ class GenrePageTest extends TestCase
 
     public function test_it_redirects_to_the_frontpage_for_an_unknown_media_type(): void
     {
-        $this->get('/genre/podcast/28')->assertRedirect(url('/'));
+        $this->get('/genre/podcast/28')
+            ->assertRedirect(url('/'))
+            ->assertSessionHas('toast', "That page doesn't exist.");
     }
 
     public function test_it_redirects_to_the_frontpage_for_an_unknown_genre_id(): void
@@ -49,7 +51,9 @@ class GenrePageTest extends TestCase
         $this->fakeTmdb();
 
         // 999 is not in the faked genre list, for either media type.
-        $this->get('/genre/movie/999')->assertRedirect(url('/'));
+        $this->get('/genre/movie/999')
+            ->assertRedirect(url('/'))
+            ->assertSessionHas('toast', "We couldn't find that genre.");
         $this->get('/genre/series/999')->assertRedirect(url('/'));
     }
 

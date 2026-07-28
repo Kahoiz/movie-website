@@ -34,6 +34,8 @@ trait InteractsWithMediaType
         $type = MediaType::fromRouteSegment($segment);
 
         if ($type === null) {
+            session()->flash('toast', "That page doesn't exist.");
+
             $this->redirect(url('/'), navigate: true);
 
             return false;

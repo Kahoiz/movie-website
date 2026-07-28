@@ -36,9 +36,11 @@ class MediaShow extends Component
 
         $this->mediaId = $id;
 
-        // No title with this id Send the visitor back to the
-        // frontpage rather than showing a dead page.
+        // No title with this id? Send the visitor back to the frontpage rather than showing a dead
+        // page — and say so, because a redirect nobody asked for is baffling on its own.
         if (app(MovieClient::class)->detail($id, $this->mediaType) === null) {
+            session()->flash('toast', "We couldn't find that title.");
+
             return $this->redirect(url('/'), navigate: true);
         }
 

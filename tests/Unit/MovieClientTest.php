@@ -268,7 +268,7 @@ class MovieClientTest extends TestCase
         Http::assertSentCount(1);
     }
 
-    public function test_it_fetches_a_movie_detail_with_credits_and_videos_appended(): void
+    public function test_it_fetches_a_movie_detail_with_credits_videos_and_recommendations_appended(): void
     {
         Http::fake([
             'https://api.themoviedb.org/3/movie/550*' => Http::response([
@@ -291,7 +291,7 @@ class MovieClientTest extends TestCase
 
         Http::assertSent(function (Request $request) {
             return str_contains($request->url(), '/movie/550')
-                && $request['append_to_response'] === 'credits,videos';
+                && $request['append_to_response'] === 'credits,videos,recommendations';
         });
     }
 

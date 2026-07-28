@@ -8,7 +8,15 @@ services:
         restart: unless-stopped
         tty: true
         working_dir: /var/www
-        command: php artisan serve --host=0.0.0.0 --port=8000
+        # --no-reload is required for PHP_CLI_SERVER_WORKERS to be honoured; artisan only forks
+        # workers when it isn't also watching .env for changes. The trade-off is that .env edits now
+        # need a `docker compose restart app` rather than being picked up on their own.
+        command: php artisan serve --host=0.0.0.0 --port=8000 --no-reload
+        environment:
+            # PHP's built-in server handles one request at a time by default, and a browser opening
+            # several connections at once (page + CSS + JS + posters) gets the extras closed on it.
+            # Forking a few workers fixes that. Dev server only — production runs a real web server.
+            - PHP_CLI_SERVER_WORKERS=8
         ports:
             - "8000:8000"
         volumes:
@@ -81,6 +89,37 @@ services:
         networks:
             - app-network
 
+    # Headless-browser container used to screenshot pages during design work. Tooling only — it is
+    # behind a profile, so a plain `docker compose up` never starts it:
+    #
+    #   docker compose --profile tools up -d playwright
+    #   docker exec movie-website-playwright node docker/playwright/screenshot.mjs /person/287
+    #
+    # The image ships the browsers preinstalled but not the npm package, so the client is installed
+    # into /opt/pw — deliberately outside /var/www, because the bind mount there holds the host's
+    # (Windows) node_modules and the project's own dependencies. It lives in a named volume so a
+    # restart doesn't reinstall it, and NODE_PATH lets the script require it from the repo.
+    #
+    # The client version must match the image tag, or it looks for browsers that aren't there.
+    playwright:
+        image: mcr.microsoft.com/playwright:v1.62.0-noble
+        container_name: movie-website-playwright
+        profiles: ["tools"]
+        working_dir: /var/www
+        environment:
+            - NODE_PATH=/opt/pw/node_modules
+            # Reached over the compose network, so Laravel emits asset URLs on this host too and the
+            # page renders styled. Hitting localhost here would reach the container itself.
+            - BASE_URL=http://app:8000
+        command: sh -c "[ -d /opt/pw/node_modules/playwright ] || npm install --prefix /opt/pw --no-save playwright@1.62.0; sleep infinity"
+        volumes:
+            - .:/var/www
+            - playwright-modules:/opt/pw
+        depends_on:
+            - app
+        networks:
+            - app-network
+
 networks:
     app-network:
         driver: bridge
@@ -89,4 +128,6 @@ volumes:
     dbdata:
         driver: local
     tailscale-state:
+        driver: local
+    playwright-modules:
         driver: local

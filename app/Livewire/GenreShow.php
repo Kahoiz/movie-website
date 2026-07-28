@@ -50,6 +50,8 @@ class GenreShow extends Component
         // Unknown genre id for this media type? Send the visitor to the frontpage rather than an
         // empty listing. The genre list is cached, so render() reuses it.
         if (! app(MovieClient::class)->genres($this->mediaType)->has($this->genreId)) {
+            session()->flash('toast', "We couldn't find that genre.");
+
             return $this->redirect(url('/'), navigate: true);
         }
 

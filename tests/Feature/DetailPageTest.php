@@ -124,6 +124,122 @@ class DetailPageTest extends TestCase
             ->assertSee('English');
     }
 
+    public function test_an_unknown_id_explains_itself_instead_of_redirecting_silently(): void
+    {
+        Http::fake(['*/movie/99999999*' => Http::response([], 404)]);
+
+        $this->get('/movie/99999999')
+            ->assertRedirect('/')
+            ->assertSessionHas('toast', "We couldn't find that title.");
+    }
+
+    public function test_the_toast_is_shown_on_the_page_it_lands_on(): void
+    {
+        $this->withSession(['toast' => "We couldn't find that title."])
+            ->get('/')
+            ->assertOk()
+            ->assertSee("We couldn't find that title.");
+    }
+
+    public function test_the_trailer_modal_is_a_real_dialog(): void
+    {
+        // Without these a keyboard or screen-reader user can tab straight out of an open modal into
+        // the page behind it, and the background scrolls under the video.
+        $this->fakeMovie();
+
+        $this->get('/movie/550')
+            ->assertOk()
+            ->assertSee('role="dialog"', escape: false)
+            ->assertSee('aria-modal="true"', escape: false)
+            ->assertSee('x-trap.noscroll', escape: false);
+    }
+
+    public function test_a_released_movie_does_not_announce_that_it_is_released(): void
+    {
+        // "Released" on a film from 1999 says nothing the year beside the title doesn't.
+        $this->fakeMovie();
+
+        $this->get('/movie/550')
+            ->assertOk()
+            ->assertDontSee('Released');
+    }
+
+    public function test_a_movie_shows_how_long_it_is(): void
+    {
+        Http::fake([
+            '*/movie/550*' => Http::response([
+                'id' => 550,
+                'title' => 'Fight Club',
+                'runtime' => 139,
+                'genres' => [],
+                'credits' => ['cast' => [], 'crew' => []],
+                'videos' => ['results' => []],
+            ], 200),
+        ]);
+
+        $this->get('/movie/550')->assertOk()->assertSee('2h 19m');
+    }
+
+    public function test_a_series_shows_how_many_seasons_and_episodes_it_has(): void
+    {
+        Http::fake([
+            '*/tv/1399*' => Http::response([
+                'id' => 1399,
+                'name' => 'Game of Thrones',
+                'number_of_seasons' => 8,
+                'number_of_episodes' => 73,
+                'genres' => [],
+                'created_by' => [],
+                'credits' => ['cast' => [], 'crew' => []],
+                'videos' => ['results' => []],
+            ], 200),
+        ]);
+
+        $this->get('/series/1399')
+            ->assertOk()
+            ->assertSee('8 seasons')
+            ->assertSee('73 episodes');
+    }
+
+    public function test_the_cast_is_listed_before_the_crew(): void
+    {
+        $this->fakeMovie();
+
+        $body = $this->get('/movie/550')->assertOk()->getContent();
+
+        $this->assertNotFalse($body);
+        $this->assertLessThan(strpos($body, '>Crew<'), strpos($body, '>Cast<'));
+    }
+
+    public function test_it_suggests_what_to_watch_next(): void
+    {
+        Http::fake([
+            '*/movie/550*' => Http::response([
+                'id' => 550,
+                'title' => 'Fight Club',
+                'genres' => [],
+                'credits' => ['cast' => [], 'crew' => []],
+                'videos' => ['results' => []],
+                'recommendations' => ['results' => [
+                    ['id' => 807, 'title' => 'Se7en', 'poster_path' => '/se.jpg'],
+                ]],
+            ], 200),
+        ]);
+
+        $this->get('/movie/550')
+            ->assertOk()
+            ->assertSee('More like this')
+            ->assertSee('Se7en')
+            ->assertSee('/movie/807', escape: false);
+    }
+
+    public function test_the_suggestions_section_is_omitted_when_tmdb_has_none(): void
+    {
+        $this->fakeMovie();
+
+        $this->get('/movie/550')->assertOk()->assertDontSee('More like this');
+    }
+
     public function test_it_404s_for_a_non_numeric_id(): void
     {
         $this->get('/movie/not-a-number')->assertNotFound();

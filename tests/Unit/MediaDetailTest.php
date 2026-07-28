@@ -126,8 +126,10 @@ class MediaDetailTest extends TestCase
         $this->assertSame('Director', $detail->crew->first()->role);
     }
 
-    public function test_all_key_crew_are_kept_uncapped(): void
+    public function test_only_a_couple_of_people_are_kept_per_crew_job(): void
     {
+        // Series credits rarely carry a Director or Writer, so the list falls through to producers:
+        // Game of Thrones filled the entire crew carousel with nine of them, several with no photo.
         $crew = [];
         for ($i = 0; $i < 10; $i++) {
             $crew[] = ['name' => "Producer {$i}", 'job' => 'Producer', 'profile_path' => null];
@@ -140,8 +142,30 @@ class MediaDetailTest extends TestCase
             'videos' => ['results' => []],
         ], MediaType::Movie);
 
-        // Every key-role crew member is kept — only minor jobs are filtered out, nothing is capped.
-        $this->assertCount(10, $detail->crew);
+        $this->assertCount(2, $detail->crew);
+        $this->assertSame(['Producer 0', 'Producer 1'], $detail->crew->map(fn ($m) => $m->name)->all());
+    }
+
+    public function test_the_cap_is_per_job_not_for_the_whole_crew(): void
+    {
+        $detail = MediaDetail::fromArray([
+            'id' => 5,
+            'title' => 'Varied Crew',
+            'credits' => ['cast' => [], 'crew' => [
+                ['name' => 'Dee One', 'job' => 'Director', 'profile_path' => null],
+                ['name' => 'Dee Two', 'job' => 'Director', 'profile_path' => null],
+                ['name' => 'Dee Three', 'job' => 'Director', 'profile_path' => null],
+                ['name' => 'Pee One', 'job' => 'Producer', 'profile_path' => null],
+                ['name' => 'Ed One', 'job' => 'Editor', 'profile_path' => null],
+            ]],
+            'videos' => ['results' => []],
+        ], MediaType::Movie);
+
+        // Two directors, then the producer, then the editor — job priority order is preserved.
+        $this->assertSame(
+            ['Dee One', 'Dee Two', 'Pee One', 'Ed One'],
+            $detail->crew->map(fn ($m) => $m->name)->all(),
+        );
     }
 
     public function test_it_handles_missing_or_blank_dates_and_falls_back_across_videos(): void
@@ -186,6 +210,110 @@ class MediaDetailTest extends TestCase
         $this->assertCount(30, $detail->cast);
         $this->assertSame('Actor 0', $detail->cast->first()->name);
         $this->assertSame('Actor 29', $detail->cast->last()->name);
+    }
+
+    public function test_a_movie_reports_its_runtime_in_hours_and_minutes(): void
+    {
+        $this->assertSame(['2h 19m'], $this->detailWith(['runtime' => 139])->lengthFacts()->all());
+        $this->assertSame(['2h'], $this->detailWith(['runtime' => 120])->lengthFacts()->all());
+        $this->assertSame(['47m'], $this->detailWith(['runtime' => 47])->lengthFacts()->all());
+    }
+
+    public function test_a_missing_or_zero_runtime_is_not_a_fact(): void
+    {
+        // TMDB uses 0 and null interchangeably for "we don't know".
+        $this->assertTrue($this->detailWith([])->lengthFacts()->isEmpty());
+        $this->assertTrue($this->detailWith(['runtime' => 0])->lengthFacts()->isEmpty());
+        $this->assertNull($this->detailWith(['runtime' => 0])->runtime);
+    }
+
+    public function test_a_series_reports_seasons_and_episodes(): void
+    {
+        $series = $this->detailWith(['number_of_seasons' => 8, 'number_of_episodes' => 73], MediaType::Tv);
+
+        $this->assertSame(['8 seasons', '73 episodes'], $series->lengthFacts()->all());
+    }
+
+    public function test_a_single_season_is_not_pluralised(): void
+    {
+        $series = $this->detailWith(['number_of_seasons' => 1, 'number_of_episodes' => 1], MediaType::Tv);
+
+        $this->assertSame(['1 season', '1 episode'], $series->lengthFacts()->all());
+    }
+
+    public function test_a_series_never_reports_a_runtime_and_a_movie_never_reports_seasons(): void
+    {
+        // TMDB sends runtime on some series payloads too; the page treats length differently per
+        // type, so each side only reads its own fields.
+        $series = $this->detailWith(['runtime' => 60, 'number_of_seasons' => 2], MediaType::Tv);
+        $movie = $this->detailWith(['runtime' => 139, 'number_of_seasons' => 4]);
+
+        $this->assertNull($series->runtime);
+        $this->assertNull($movie->numberOfSeasons);
+        $this->assertSame(['2 seasons'], $series->lengthFacts()->all());
+        $this->assertSame(['2h 19m'], $movie->lengthFacts()->all());
+    }
+
+    public function test_a_released_movie_hides_its_status_but_a_series_keeps_it(): void
+    {
+        $movie = $this->detailWith(['status' => 'Released', 'release_date' => '1999-10-15']);
+        $series = $this->detailWith(['status' => 'Ended', 'first_air_date' => '2011-04-17'], MediaType::Tv);
+
+        $this->assertFalse($movie->showsStatus());
+        $this->assertTrue($series->showsStatus());
+        $this->assertSame('Ended', $series->statusLabel());
+    }
+
+    public function test_an_unreleased_movie_still_shows_its_status(): void
+    {
+        $movie = $this->detailWith(['status' => 'Post Production', 'release_date' => '2099-01-01']);
+
+        $this->assertTrue($movie->showsStatus());
+        $this->assertSame('Coming soon', $movie->statusLabel());
+    }
+
+    public function test_a_title_with_no_status_shows_nothing(): void
+    {
+        $this->assertFalse($this->detailWith([], MediaType::Tv)->showsStatus());
+    }
+
+    public function test_recommendations_become_cards(): void
+    {
+        $detail = $this->detailWith(['recommendations' => ['results' => [
+            ['id' => 807, 'title' => 'Se7en', 'poster_path' => '/se.jpg'],
+        ]]]);
+
+        $this->assertCount(1, $detail->recommendations);
+        $this->assertSame('Se7en', $detail->recommendations->first()->title);
+        $this->assertSame('/movie/807', $detail->recommendations->first()->detailUrl());
+    }
+
+    public function test_recommendations_inherit_the_parent_type_unless_they_carry_their_own(): void
+    {
+        $detail = $this->detailWith(['recommendations' => ['results' => [
+            ['id' => 1, 'name' => 'A Series', 'media_type' => 'tv', 'poster_path' => '/a.jpg'],
+            ['id' => 2, 'title' => 'A Movie', 'poster_path' => '/b.jpg'],
+        ]]]);
+
+        $this->assertSame('/series/1', $detail->recommendations->first()->detailUrl());
+        $this->assertSame('/movie/2', $detail->recommendations->last()->detailUrl());
+    }
+
+    public function test_recommendations_without_a_poster_are_dropped(): void
+    {
+        // A "More like this" row of emoji placeholders sells nothing.
+        $detail = $this->detailWith(['recommendations' => ['results' => [
+            ['id' => 1, 'title' => 'No Artwork'],
+            ['id' => 2, 'title' => 'Has Artwork', 'poster_path' => '/b.jpg'],
+        ]]]);
+
+        $this->assertCount(1, $detail->recommendations);
+        $this->assertSame('Has Artwork', $detail->recommendations->first()->title);
+    }
+
+    public function test_a_title_with_no_recommendations_gets_an_empty_collection(): void
+    {
+        $this->assertTrue($this->detailWith([])->recommendations->isEmpty());
     }
 
     /**
