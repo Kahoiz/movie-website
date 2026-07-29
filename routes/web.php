@@ -6,12 +6,19 @@ use App\Livewire\GenreShow;
 use App\Livewire\Home;
 use App\Livewire\MediaShow;
 use App\Livewire\PersonShow;
+use App\Livewire\Search;
 use App\Livewire\Wishlist;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', Home::class);
+
+// Multi-parameter search. Every filter lives in the query string rather than the path — they are
+// optional, orderless and plural, which is what a query string is for, and it makes any assembled
+// search shareable. The header's search box posts here as a plain GET with ?q=, so the entry point
+// works without JavaScript.
+Route::get('/search', Search::class)->name('search');
 
 // Full listing for a genre. {type} is a URL segment ("movie" or "series" — never TMDB's "tv");
 // {id} is the TMDB genre id. The type is deliberately unconstrained here so the component can

@@ -63,6 +63,111 @@
     display: none;
 }
 
+/*
+ * Search results arriving.
+ *
+ * The one authored moment on the search page: a new result set rises into place instead of
+ * replacing the last one instantly, which is what makes it read as an answer rather than as a
+ * repaint. The stagger is per-card via --i, set in the template from the loop index, and the blur
+ * is what stops twenty posters resolving in lockstep from looking mechanical.
+ *
+ * `backwards` so a card holds the "from" state during its delay rather than flashing in first.
+ */
+@keyframes result-in {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+        filter: blur(6px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+        filter: none;
+    }
+}
+
+.results-in > * {
+    /* Declared here so the property resolves on its own; the template overrides it per card with an
+       inline `--i: <loop index>`, which wins over this rule. */
+    --i: 0;
+
+    /* Exponential ease-out: fast off the mark, long settle. */
+    animation: result-in 420ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+    animation-delay: calc(var(--i) * 28ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .results-in > * {
+        animation: none;
+    }
+}
+
+/*
+ * Fades an element out towards its bottom edge.
+ *
+ * Used by the poster wall so the grid ends by dissolving rather than on a hard row edge. A utility
+ * rather than an inline style because it is a design decision (where the artwork stops), and every
+ * other one of those in this project lives in this file.
+ */
+@utility mask-fade-b {
+    -webkit-mask-image: linear-gradient(to bottom, black 0%, black 30%, transparent 88%);
+    mask-image: linear-gradient(to bottom, black 0%, black 30%, transparent 88%);
+}
+
+/*
+ * The search page's backdrop.
+ *
+ * A very slow vertical drift over the poster wall — enough that the page is alive under the search
+ * bar, far too slow to pull the eye off it. One transform on one element, so it stays on the
+ * compositor; the rotation it sits inside is on a separate wrapper precisely so this animation
+ * doesn't have to carry it.
+ */
+@keyframes poster-drift {
+    from {
+        transform: translate3d(0, 0, 0);
+    }
+    to {
+        transform: translate3d(0, -3.5%, 0);
+    }
+}
+
+.poster-drift {
+    animation: poster-drift 52s ease-in-out infinite alternate;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .poster-drift {
+        animation: none;
+    }
+}
+
+/*
+ * The thumb-reach tab bar.
+ *
+ * Below `lg` the primary navigation is fixed to the bottom of the viewport, which takes it out of
+ * the document flow — so everything that would otherwise sit underneath it has to know how tall it
+ * is. These three utilities are the single place that height is written down.
+ *
+ * `env(safe-area-inset-bottom)` is the iOS home-indicator strip. It matters here more than on a
+ * normal site: this is an installable PWA, and in standalone mode the bar genuinely does run to the
+ * physical bottom edge of the screen, where the gesture area would otherwise sit on top of it.
+ * The 0px fallback covers every browser that doesn't implement env().
+ */
+@utility pb-tabbar {
+    /* Page-level clearance, so the footer isn't hidden behind the bar. */
+    padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+}
+
+@utility bottom-tabbar {
+    /* For things already fixed to the bottom (toasts) — clears the bar plus its own margin. */
+    bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+}
+
+@utility pb-safe {
+    /* Inside the bar itself: keeps the tap targets above the home indicator. */
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
 /* Alpine: keep elements hidden until Alpine has initialised them (prevents a flash). */
 [x-cloak] {
     display: none !important;

@@ -1,7 +1,7 @@
 @props(['item', 'subtitle' => null])
 
 {{-- A poster "card" for a movie or series. Links to the title's detail page. --}}
-<a href="{{ $item->detailUrl() }}" wire:navigate class="group block">
+<a href="{{ $item->detailUrl() }}" wire:navigate {{ $attributes->merge(['class' => 'group block']) }}>
     <div class="relative aspect-[2/3] overflow-hidden rounded-xl bg-night-2 shadow-lg shadow-black/40 ring-1 ring-white/10 transition duration-300 group-hover:-translate-y-1 group-hover:ring-brand/60">
         @if ($item->posterUrl())
             {{-- Intrinsic size of TMDB's w342 poster. The wrapper's aspect ratio already reserves
