@@ -59,15 +59,15 @@
 
     {{-- Undo toast. Removal is immediate on a long-press, so there has to be a way back. --}}
     @if ($lastRemoved)
-        <div wire:key="undo-toast" x-data x-init="setTimeout(() => $wire.dismissUndo(), 6000)"
-             class="fixed inset-x-4 bottom-4 z-50 mx-auto flex max-w-md items-center justify-between gap-4 rounded-2xl border border-white/10 bg-night-2/95 px-4 py-3 shadow-2xl shadow-black/50 backdrop-blur sm:inset-x-auto sm:right-6">
-            <span class="text-sm text-slate-300">
+        <x-toast wire:key="undo-toast" x-data x-init="setTimeout(() => $wire.dismissUndo(), 6000)">
+            <x-slot:message>
                 Removed <span class="font-semibold text-white">{{ $lastRemovedTitle ?? 'that title' }}</span>
-            </span>
+            </x-slot:message>
+
             <button type="button" wire:click="undoRemove"
                     class="shrink-0 rounded-full bg-white/10 px-4 py-1.5 text-sm font-semibold text-white transition hover:bg-white/20">
                 Undo
             </button>
-        </div>
+        </x-toast>
     @endif
 </div>

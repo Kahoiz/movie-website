@@ -26,7 +26,10 @@
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="min-h-screen font-sans text-slate-100 antialiased">
+{{-- overflow-x-clip, not hidden: `clip` doesn't create a scroll container, so the sticky header
+     and the fixed tab bar keep working, while a full-bleed backdrop that breaks out of the content
+     column still can't produce a horizontal scrollbar. --}}
+<body class="pb-tabbar min-h-screen overflow-x-clip font-sans text-slate-100 antialiased lg:pb-0">
     {{-- Sticky, translucent top bar --}}
     <header class="sticky top-0 z-40 border-b border-white/10 bg-night/80 backdrop-blur-md">
         <div class="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
@@ -34,39 +37,54 @@
                 <span class="text-gradient font-display text-xl font-bold tracking-tight sm:text-2xl">CouchPotato</span>
             </a>
 
-            <nav class="flex items-center gap-1 text-sm font-medium sm:gap-2">
-                <a href="{{ url('/') }}" wire:navigate
-                   class="rounded-full px-3 py-2 text-slate-300 transition hover:bg-white/10 hover:text-white">
-                    Home
-                </a>
+            {{-- Above `lg` only. Below it the primary navigation lives in the bottom tab bar, where a
+                 thumb can reach it — see <x-bottom-nav>. Keeping both would be two answers to the
+                 same question, and the top bar is the one a phone can't comfortably reach. --}}
+            <nav class="hidden items-center gap-2 whitespace-nowrap text-sm font-medium lg:flex">
+                {{-- A link rather than a search field: the search surface has no free-text input to
+                     hand a query to, so a box here would only promise one. --}}
+                <x-top-nav-link label="Search" :href="url('/search')" :active="request()->is('search')"
+                                icon="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z" />
+
+                <x-top-nav-link label="Home" :href="url('/')" :active="request()->is('/')" />
 
                 @auth
-                    <a href="{{ url('/wishlist') }}" wire:navigate
-                       class="rounded-full px-3 py-2 text-slate-300 transition hover:bg-white/10 hover:text-white">
-                        <span class="sm:hidden">❤</span>
-                        <span class="hidden sm:inline">Wishlist</span>
-                    </a>
-                    <span class="hidden px-2 text-slate-400 sm:inline">
-                        Hi, <span class="font-semibold text-slate-200">{{ \Illuminate\Support\Str::before(auth()->user()->name, ' ') }}</span>
-                    </span>
+                    <x-top-nav-link label="Wishlist" :href="url('/wishlist')" :active="request()->is('wishlist')" />
+
                     <form method="POST" action="{{ route('logout') }}">
                         @csrf
                         <button type="submit"
-                                class="rounded-full px-3 py-2 text-slate-300 transition hover:bg-white/10 hover:text-white">
+                                class="shrink-0 rounded-full px-3 py-2 text-slate-300 transition hover:bg-white/10 hover:text-white">
                             Log out
                         </button>
                     </form>
                 @else
                     <a href="{{ route('login') }}" wire:navigate
-                       class="rounded-full px-3 py-2 text-slate-300 transition hover:bg-white/10 hover:text-white">
+                       class="shrink-0 rounded-full px-3 py-2 text-slate-300 transition hover:bg-white/10 hover:text-white">
                         Sign in
                     </a>
                     <a href="{{ route('register') }}" wire:navigate
-                       class="rounded-full bg-linear-to-r from-brand to-brand-2 px-4 py-2 font-semibold text-night shadow-lg shadow-brand/20 transition hover:brightness-110">
+                       class="shrink-0 rounded-full bg-linear-to-r from-brand to-brand-2 px-4 py-2 font-semibold text-night shadow-lg shadow-brand/20 transition hover:brightness-110">
                         Sign up
                     </a>
                 @endauth
             </nav>
+
+            {{-- Below `lg` the nav has moved to the bottom bar, so this is what keeps the top bar
+                 from being an empty band: for a signed-in visitor it confirms who they are (which
+                 the icon-only Log out tab doesn't say), and for a guest it carries Sign up — the
+                 one destination the four-tab bar deliberately leaves out. --}}
+            @auth
+                <span class="text-sm text-slate-400 lg:hidden">
+                    Hi, <span class="font-semibold text-slate-200">{{ \Illuminate\Support\Str::before(auth()->user()->name, ' ') }}</span>
+                </span>
+            @else
+                <a href="{{ route('register') }}" wire:navigate
+                   class="shrink-0 rounded-full bg-linear-to-r from-brand to-brand-2 px-4 py-1.5 text-sm font-semibold text-night shadow-lg shadow-brand/20 transition hover:brightness-110 lg:hidden">
+                    Sign up
+                </a>
+            @endauth
+
         </div>
     </header>
 
@@ -74,6 +92,8 @@
     <main class="mx-auto max-w-7xl px-4 py-8 sm:px-6">
         {{ $slot }}
     </main>
+
+    <x-bottom-nav />
 
     {{-- Explains a redirect the visitor didn't ask for. Lives in the layout because the page that
          sent them here is not the page that shows it. --}}

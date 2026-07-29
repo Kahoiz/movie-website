@@ -6,7 +6,9 @@ use App\DTO\Genre;
 use App\DTO\MediaDetail;
 use App\DTO\MediaPage;
 use App\DTO\PersonDetail;
+use App\DTO\PersonSummary;
 use App\Enums\MediaType;
+use App\Support\SearchQuery;
 use App\Traits\MakesRequests;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Collection;
@@ -21,6 +23,15 @@ class MovieClient
     private const DISCOVER_CACHE_TTL = 60 * 60 * 6;
 
     private const DETAIL_CACHE_TTL = 60 * 60 * 6;
+
+    /**
+     * People lookups are cached for an hour rather than six.
+     *
+     * A discover page for a genre is the same all day, but a person lookup is a reaction to
+     * something the visitor is typing right now, and TMDB's people index changes continuously. An
+     * hour is long enough that correcting a typo and typing the name again costs nothing.
+     */
+    private const SEARCH_CACHE_TTL = 60 * 60;
 
     public readonly string $baseUrl;
 
@@ -91,6 +102,88 @@ class MovieClient
         );
 
         return MediaPage::fromArray($response, $mediaType);
+    }
+
+    /**
+     * A page of titles matching an arbitrary set of discover filters.
+     *
+     * The open counterpart to {@see self::discoverByGenre()}: that one answers the single question
+     * the frontpage and genre pages ask, this one takes whatever combination the search surface has
+     * assembled — genres, cast, release window, rating floor, runtime, language, sort order. Params
+     * are passed through under TMDB's own names, because the caller that builds them
+     * ({@see SearchQuery}) is the thing that knows which of them are valid for which
+     * media type; inventing a second vocabulary here would only have to be translated back.
+     *
+     * @param  array<string, scalar>  $params  TMDB discover parameters, without `page`.
+     * @param  int  $page  1-based page number.
+     */
+    public function discover(MediaType $mediaType, array $params = [], int $page = 1): MediaPage
+    {
+        // Sorted so two equivalent filter sets built in a different order share one cache entry.
+        ksort($params);
+
+        // Cache the raw TMDB response (plain arrays), then hydrate — see genres() for why.
+        $response = Cache::remember(
+            "tmdb.discover.q.{$mediaType->value}.".md5(json_encode($params).":{$page}"),
+            self::DISCOVER_CACHE_TTL,
+            fn () => $this->get("discover/{$mediaType->value}", [...$params, 'page' => $page])->json() ?? [],
+        );
+
+        return MediaPage::fromArray($response, $mediaType);
+    }
+
+    /**
+     * People whose name matches a free-text query, most recognisable first.
+     *
+     * Backs the actor suggestions in the search bar, and is the only text query this site makes of
+     * TMDB. It exists because TMDB has no "filter by actor name" — cast filtering is by person id —
+     * so every actor filter has to start by turning a typed name into one.
+     *
+     * @param  string  $query  What the visitor typed.
+     * @param  int  $limit  How many suggestions to keep.
+     * @return Collection<int, PersonSummary>
+     */
+    public function searchPeople(string $query, int $limit = 8): Collection
+    {
+        $query = trim($query);
+
+        if ($query === '') {
+            return collect();
+        }
+
+        // Cache the raw TMDB payload (plain arrays), then hydrate — see genres() for why.
+        $results = Cache::remember(
+            'tmdb.search.person.'.md5(mb_strtolower($query)),
+            self::SEARCH_CACHE_TTL,
+            fn () => $this->get('search/person', [
+                'query' => $query,
+                'include_adult' => 'false',
+            ])->json('results', []),
+        );
+
+        return collect($results)
+            // TMDB orders by its own popularity, which is what "did you mean" wants, but it also
+            // returns people with no credits at all. One recognisable title is the bar for being
+            // offered as a filter: a name a visitor cannot place is not a useful chip.
+            ->filter(fn (array $person) => ($person['known_for'] ?? []) !== [])
+            ->take($limit)
+            ->map(fn (array $person) => PersonSummary::fromArray($person))
+            ->values();
+    }
+
+    /**
+     * One person reduced to name, face and known-for, or null when TMDB has no such id.
+     *
+     * Chips restored from the URL arrive as bare ids, and this puts names back on them. It goes
+     * through {@see self::person()} rather than the search endpoint so it shares that cache entry:
+     * anyone who has opened this person's page already paid for the payload, and anyone who lands
+     * here first warms it for them.
+     */
+    public function personSummary(int $id): ?PersonSummary
+    {
+        $person = $this->person($id);
+
+        return $person === null ? null : PersonSummary::fromDetail($person);
     }
 
     /**

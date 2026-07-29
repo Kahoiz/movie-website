@@ -1,58 +1,83 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# CouchPotato
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+A movie and series browser built on [TMDB](https://www.themoviedb.org), using Laravel 13, Livewire 4,
+Alpine and Tailwind v4.
 
-## About Laravel
+## Requirements
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- Docker and Docker Compose
+- A TMDB API account — a free key from <https://www.themoviedb.org/settings/api>
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+Everything else (PHP, Composer, Node, MariaDB) runs in containers. Nothing needs to be installed on
+the host.
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
-
-## Learning Laravel
-
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+## Setup
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+git clone <repository-url> movie-website
+cd movie-website
+cp .env.example .env
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Add your TMDB credentials to `.env`. Either one works on its own; the read access token is preferred
+and is used when both are present.
 
-## Contributing
+```
+TMDB_API_KEY=your-api-key
+TMDB_READ_ACCESS_TOKEN=your-read-access-token
+```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+Then bring the stack up and initialise the app.
 
-## Code of Conduct
+```bash
+docker compose up -d --build
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+docker compose exec app composer install
+docker compose exec app php artisan key:generate
+docker compose exec app php artisan migrate
+```
 
-## Security Vulnerabilities
+The `node` container installs its own dependencies and compiles assets on start, so there is no
+separate build step. It stays running and recompiles on change.
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+The site is at <http://localhost:8000>.
 
-## License
+## Services
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+| Service      | Purpose                                  | Address                                    |
+| ------------ | ---------------------------------------- | ------------------------------------------ |
+| `app`        | PHP dev server                           | <http://localhost:8000>                    |
+| `node`       | Vite, compiling assets on change         | —                                          |
+| `db`         | MariaDB                                  | `localhost:3306` (`movie_db`, user `root`) |
+| `phpmyadmin` | Database browser                         | <http://localhost:8080>                    |
+| `tailscale`  | Optional HTTPS tunnel for device testing | needs `TS_AUTHKEY` in `.env`               |
+| `playwright` | Optional, for screenshots                | start with `--profile tools`               |
+
+`tailscale` and `playwright` are only needed for testing on a real device and for automated
+screenshots respectively. The app runs without either.
+
+## Development
+
+```bash
+docker compose exec app php artisan test
+docker compose exec app ./vendor/bin/pint
+docker compose exec app ./vendor/bin/phpstan analyse --memory-limit=1G
+```
+
+PHPStan needs the raised memory limit; it exceeds PHP's 128M default and the failure reads as a
+crash rather than a configuration problem.
+
+Changes to `.env` need `docker compose restart app`. The dev server runs with `--no-reload` so that
+it forks workers, and the trade-off is that it no longer watches `.env` for changes.
+
+## Deployment
+
+Set `SESSION_SECURE_COOKIE=true` when serving over HTTPS.
+
+The service worker must never cache HTML. Livewire embeds a component snapshot and checksum in the
+document and Blade embeds a per-session CSRF token, so a stale cached page breaks `wire:click` and
+returns 419 on every POST. Navigation requests stay network-only.
+
+## Attribution
+
+This product uses the TMDB API but is not endorsed or certified by TMDB.
