@@ -14,7 +14,7 @@ the host.
 ## Setup
 
 ```bash
-git clone <repository-url> movie-website
+git clone https://github.com/Kahoiz/movie-website.git
 cd movie-website
 cp .env.example .env
 ```
