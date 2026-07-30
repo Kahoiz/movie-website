@@ -24,17 +24,15 @@ TMDB_API_KEY=your-api-key
 TMDB_READ_ACCESS_TOKEN=your-read-access-token
 ```
 
-Then bring the stack up and initialise the app.
+Then start it.
 
 ```bash
 docker compose up -d --build
-
-docker compose exec app composer install
-docker compose exec app php artisan key:generate
-docker compose exec app php artisan migrate
 ```
 
-The site is at <http://localhost:8000>.
+The site is at <http://localhost:8000>. The first run installs dependencies, generates an app key and
+runs migrations before serving, so give it a minute; later runs skip straight to serving. Watch it
+with `docker compose logs -f app`.
 
 ## Services
 
