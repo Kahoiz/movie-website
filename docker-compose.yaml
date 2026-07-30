@@ -8,10 +8,26 @@ services:
         restart: unless-stopped
         tty: true
         working_dir: /var/www
+        # Bootstraps itself so a fresh clone needs nothing but `docker compose up -d --build`.
+        #
+        # The install can't be done at build time: this service mounts the working tree over
+        # /var/www, which hides anything the image put there — vendor/ included. So it happens here,
+        # on start, before the server boots. Each step is guarded and skipped once satisfied, so
+        # restarts go straight to serving. key:generate in particular must not re-run, or every
+        # restart would invalidate existing sessions and encrypted values.
+        #
         # --no-reload is required for PHP_CLI_SERVER_WORKERS to be honoured; artisan only forks
         # workers when it isn't also watching .env for changes. The trade-off is that .env edits now
         # need a `docker compose restart app` rather than being picked up on their own.
-        command: php artisan serve --host=0.0.0.0 --port=8000 --no-reload
+        command: >
+            sh -c "[ -f .env ] || cp .env.example .env;
+                   [ -f vendor/autoload.php ] || composer install --no-interaction --prefer-dist;
+                   grep -qE '^APP_KEY=.+' .env || php artisan key:generate --force;
+                   php artisan migrate --force;
+                   php artisan serve --host=0.0.0.0 --port=8000 --no-reload"
+        depends_on:
+            db:
+                condition: service_healthy
         environment:
             # PHP's built-in server handles one request at a time by default, and a browser opening
             # several connections at once (page + CSS + JS + posters) gets the extras closed on it.
@@ -50,6 +66,15 @@ services:
         environment:
             MYSQL_DATABASE: movie_db
             MYSQL_ROOT_PASSWORD: root
+        # app waits on this before migrating. --innodb_initialized matters on the very first run:
+        # the server accepts connections while still initialising, and migrating into that window
+        # fails. Ships with the image; no extra tooling needed.
+        healthcheck:
+            test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+            interval: 5s
+            timeout: 5s
+            retries: 30
+            start_period: 30s
         volumes:
             - dbdata:/var/lib/mysql
         networks:
